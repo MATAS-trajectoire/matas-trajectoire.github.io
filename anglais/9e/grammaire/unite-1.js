@@ -1,7 +1,7 @@
 const clubs = [
   {name:'Cinéma', icon:'🎬', action:'making videos', french:'faire des vidéos', verb:'make', third:'makes', object:'videos'},
   {name:'Théâtre', icon:'🎭', action:'acting', french:'jouer la comédie', verb:'act', third:'acts', object:'on stage'},
-  {name:'Photo', icon:'📷', action:'taking photos', french:'prendre des photos', verb:'take', third:'takes', object:'photos'},
+  {name:'Photo', icon:'📷', action:'taking photos', synonyms:['taking pictures'], french:'prendre des photos', verb:'take', third:'takes', object:'photos'},
   {name:'Musique', icon:'🎸', action:'playing music', french:'jouer de la musique', verb:'play', third:'plays', object:'music'},
   {name:'Dessin', icon:'🎨', action:'drawing comics', french:'dessiner des bandes dessinées', verb:'draw', third:'draws', object:'comics'},
   {name:'Échecs', icon:'♟️', action:'playing chess', french:'jouer aux échecs', verb:'play', third:'plays', object:'chess'}
@@ -22,11 +22,13 @@ const mission = {
     const subject=plural?'they':name;
     const aux=plural?'Do':'Does';
     const question=club=>aux+' '+subject+' like '+club.action;
+    const formulations=(club,pattern)=>(plural?['they']:[name,'she','he','the student']).flatMap(person=>
+      [club.action,...(club.synonyms??[])].map(activity=>pattern(person,activity)));
     const probe=club=>({
       skill:'question',stage:club===target?'Vérifie le loisir':'Pose une question',
       prompt:(club===target?'Écris la question en anglais. ':'Touche les mots dans le bon ordre. ')+'Demande si '+(plural?'le duo aime ':'le personnage aime ')+club.french+'.',
       ultimate:'Demande en anglais si '+(plural?'le duo aime ':'le personnage aime ')+club.french+'.',
-      answer:question(club), grammar:{prefix:[aux,subject,'like'],activity:club.action},
+      answer:question(club), alternatives:formulations(club,(person,activity)=>aux+' '+person+' like '+activity), grammar:{prefix:[aux,subject,'like'],activity:club.action},
       clue:club===target?'Oui, '+(plural?'ils aiment ':'le personnage aime ')+club.french+'.':'Non. On peut écarter le club '+club.name+'.'
     });
     const reject=probe(other), confirm=probe(target);
@@ -45,6 +47,7 @@ const mission = {
       {skill:'stand', stage:'Choisis le club',prompt:'Touche le club qui propose cette activité : '+target.french+'.',answer:target.name,options:v.stands.map(c=>c.name),clue:'Le responsable du club '+target.name+' attend ta recommandation.'},
       {skill:'likes', stage:'Explique ton choix',prompt:'Écris en anglais que '+(plural?'le duo aime ':name+' aime ')+target.french+'.',ultimate:'Justifie le choix du club en anglais.',
        answer:subject+' '+(plural?'like':'likes')+' '+target.action,
+       alternatives:formulations(target,(person,activity)=>person+' '+(plural?'like':'likes')+' '+activity),
        grammar:{prefix:[subject,plural?'like':'likes'],activity:target.action,pronouns:plural?[]:['she','he','the student']},
        clue:'Le club inscrit '+name+' pour une séance d’essai.'}
     ];
