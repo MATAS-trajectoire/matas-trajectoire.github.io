@@ -23,18 +23,18 @@ const mission = {
     const aux=plural?'Do':'Does';
     const question=club=>aux+' '+subject+' like '+club.action;
     const probe=club=>({
-      skill:'question',stage:'Le guichet des inscriptions',
-      prompt:'Demande si '+(plural?'le duo aime ':'le personnage aime ')+club.french+'.',
+      skill:'question',stage:club===target?'Vérifie le loisir':'Pose une question',
+      prompt:(club===target?'Écris la question en anglais. ':'Touche les mots dans le bon ordre. ')+'Demande si '+(plural?'le duo aime ':'le personnage aime ')+club.french+'.',
       ultimate:'Demande en anglais si '+(plural?'le duo aime ':'le personnage aime ')+club.french+'.',
       answer:question(club), grammar:{prefix:[aux,subject,'like'],activity:club.action},
-      clue:club===target?'À l’accueil, on te confirme que c’est bien un loisir apprécié.':'À l’accueil, on te répond que cette activité ne leur plaît pas.'
+      clue:club===target?'Oui, '+(plural?'ils aiment ':'le personnage aime ')+club.french+'.':'Non. On peut écarter le club '+club.name+'.'
     });
     const reject=probe(other), confirm=probe(target);
     reject.tokens=reject.answer.split(' ');
-    confirm.clue+=' Le troisième stand confirme que cette activité est proposée uniquement au club '+target.name+'.';
+    confirm.clue+=' Cette activité est proposée au club '+target.name+'.';
     return [
-      {skill:'present',stage:'Le carnet du personnage',
-       prompt:'Choisis la phrase qui décrit son loisir habituel.',
+      {skill:'present',stage:'Découvre le loisir',
+       prompt:'Choisis la phrase correcte en anglais. '+name+' aime '+target.french+'.',
        review:'Complète au présent simple : '+name+' ___ '+target.object+'. ('+target.verb+')',
        ultimate:'Complète au présent simple : '+name+' ___ '+target.object+'. ('+target.verb+')',
        answer:name+' '+target.third+' '+target.object,
@@ -42,15 +42,15 @@ const mission = {
        options:[name+' '+target.verb+' '+target.object,name+' '+target.third+' '+target.object,name+' does '+target.third+' '+target.object],
        clue:'Le carnet de '+name+' contient un indice : '+target.icon+' '+target.french+'.'},
       reject, confirm,
-      {skill:'stand', stage:'Les stands',prompt:'Choisis le club qui correspond aux indices.',answer:target.name,options:v.stands.map(c=>c.name),clue:'Le responsable du club '+target.name+' attend ta recommandation.'},
-      {skill:'likes', stage:'La recommandation',prompt:'Écris une phrase pour expliquer pourquoi ce club convient. Parle du loisir.',ultimate:'Justifie le choix du club en anglais.',
+      {skill:'stand', stage:'Choisis le club',prompt:'Touche le club qui propose cette activité : '+target.french+'.',answer:target.name,options:v.stands.map(c=>c.name),clue:'Le responsable du club '+target.name+' attend ta recommandation.'},
+      {skill:'likes', stage:'Explique ton choix',prompt:'Écris en anglais que '+(plural?'le duo aime ':name+' aime ')+target.french+'.',ultimate:'Justifie le choix du club en anglais.',
        answer:subject+' '+(plural?'like':'likes')+' '+target.action,
        grammar:{prefix:[subject,plural?'like':'likes'],activity:target.action,pronouns:plural?[]:['she','he','the student']},
        clue:'Le club inscrit '+name+' pour une séance d’essai.'}
     ];
   },
   scene(v,position,mode){
-    if(mode==='review') return [];
+    if(mode!=='story'||position<3) return [];
     const [target,other,last]=v.stands;
     const visible=mode==='story';
     return [
@@ -58,7 +58,7 @@ const mission = {
       ...[last,target,other].map(club=>({
         icon:club.icon,label:club.name,
         state:visible&&position>=4?(club===target?'Club retenu':'Écarté'):
-          visible&&position>=2&&club===other?'Écarté':visible&&position>=3&&club===target?'Confirmé':'Stand ouvert',
+          visible&&position>=2&&club===other?'Écarté':visible&&position>=3&&club===target?'Confirmé':'Autre club',
         choice:visible&&position===3?club.name:null
       }))
     ];
