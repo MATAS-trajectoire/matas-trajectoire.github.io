@@ -1,10 +1,10 @@
 const clubs = [
-  {name:'Cinéma', icon:'🎬', action:'making videos', verb:'make', third:'makes', object:'videos'},
-  {name:'Théâtre', icon:'🎭', action:'acting', verb:'act', third:'acts', object:'on stage'},
-  {name:'Photo', icon:'📷', action:'taking photos', verb:'take', third:'takes', object:'photos'},
-  {name:'Musique', icon:'🎸', action:'playing music', verb:'play', third:'plays', object:'music'},
-  {name:'Dessin', icon:'🎨', action:'drawing comics', verb:'draw', third:'draws', object:'comics'},
-  {name:'Échecs', icon:'♟️', action:'playing chess', verb:'play', third:'plays', object:'chess'}
+  {name:'Cinéma', icon:'🎬', action:'making videos', french:'faire des vidéos', verb:'make', third:'makes', object:'videos'},
+  {name:'Théâtre', icon:'🎭', action:'acting', french:'jouer la comédie', verb:'act', third:'acts', object:'on stage'},
+  {name:'Photo', icon:'📷', action:'taking photos', french:'prendre des photos', verb:'take', third:'takes', object:'photos'},
+  {name:'Musique', icon:'🎸', action:'playing music', french:'jouer de la musique', verb:'play', third:'plays', object:'music'},
+  {name:'Dessin', icon:'🎨', action:'drawing comics', french:'dessiner des bandes dessinées', verb:'draw', third:'draws', object:'comics'},
+  {name:'Échecs', icon:'♟️', action:'playing chess', french:'jouer aux échecs', verb:'play', third:'plays', object:'chess'}
 ];
 const mission = {
   key:'scool-grammar-en-9e-u1',
@@ -24,10 +24,10 @@ const mission = {
     const question=club=>aux+' '+subject+' like '+club.action;
     const probe=club=>({
       skill:'question',stage:'Le guichet des inscriptions',
-      prompt:'Demande si '+(plural?'le duo aime ':'le personnage aime ')+club.action+'.',
-      ultimate:'Formule la question en anglais sur cette activité : '+club.action+'.',
+      prompt:'Demande si '+(plural?'le duo aime ':'le personnage aime ')+club.french+'.',
+      ultimate:'Demande en anglais si '+(plural?'le duo aime ':'le personnage aime ')+club.french+'.',
       answer:question(club), grammar:{prefix:[aux,subject,'like'],activity:club.action},
-      clue:club===target?(plural?'Yes, they do.':'Yes, the student does.'):(plural?'No, they don’t.':'No, the student doesn’t.')
+      clue:club===target?'À l’accueil, on te confirme que c’est bien un loisir apprécié.':'À l’accueil, on te répond que cette activité ne leur plaît pas.'
     });
     const reject=probe(other), confirm=probe(target);
     reject.tokens=reject.answer.split(' ');
@@ -40,7 +40,7 @@ const mission = {
        answer:name+' '+target.third+' '+target.object,
        reviewAnswer:target.third, ultimateAnswer:target.third,
        options:[name+' '+target.verb+' '+target.object,name+' '+target.third+' '+target.object,name+' does '+target.third+' '+target.object],
-       clue:'Le carnet de '+name+' contient un indice : '+target.icon+' '+target.object+'.'},
+       clue:'Le carnet de '+name+' contient un indice : '+target.icon+' '+target.french+'.'},
       reject, confirm,
       {skill:'stand', stage:'Les stands',prompt:'Choisis le club qui correspond aux indices.',answer:target.name,options:v.stands.map(c=>c.name),clue:'Le responsable du club '+target.name+' attend ta recommandation.'},
       {skill:'likes', stage:'La recommandation',prompt:'Écris une phrase pour expliquer pourquoi ce club convient. Parle du loisir.',ultimate:'Justifie le choix du club en anglais.',
