@@ -9,3 +9,6 @@ button{background:#18364b;color:white;cursor:pointer}button:disabled{opacity:.55
 input{width:min(100%,420px)}details{margin:14px 0}summary{cursor:pointer}
 #feedback:not(:empty){background:#fff0ce;border-radius:10px;padding:12px}
 :focus-visible{outline:3px solid #388698;outline-offset:2px}[hidden]{display:none!important}
+#scene{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}
+#scene:empty{display:none}.scene-card{display:grid;gap:4px;text-align:center;padding:10px;border-radius:12px;background:#eef3f7;color:#18364b;margin:0}
+.scene-card span:first-child{font-size:1.8rem}.scene-card small{font-size:.8rem}.scene-card[data-state="Écarté"]{opacity:.62}.scene-card[data-state="Confirmé"],.scene-card[data-state="Club retenu"]{background:#d6f1dd}.scene-card:disabled{opacity:1}

@@ -8,7 +8,7 @@ function shuffle(items){
   return copy;
 }
 const normalize = text => text.trim().toLowerCase().replace(/[’‘]/g,"'").replace(/[.!?]+$/, '').replace(/\s+/g,' ');
-let missed=new Set(), previous=-1;
+let missed=new Set(), previous=-1, deck=[];
 try {
   const saved=JSON.parse(localStorage.getItem(mission.key));
   if(Array.isArray(saved)) missed=new Set(saved.filter(skill=>Object.hasOwn(mission.rules,skill)));
@@ -23,15 +23,26 @@ for(const rule of Object.values(mission.rules)){
   item.textContent=rule;
   get('rules').append(item);
 }
-let mode, rounds, position, errors, locked, results;
+let mode, rounds, position, errors, locked, results, progress=0;
+try { progress=Number(localStorage.getItem(mission.key+'-completed'))||0; } catch {}
+if(mission.scene){
+ const status=document.createElement('p');
+ status.id='completed';
+ status.textContent='Missions réussies : '+progress;
+ get('menu').append(status);
+}
 function screen(id){
   for(const panel of ['menu','game','end']) get(panel).hidden=panel!==id;
   get('back').hidden=id==='menu';
 }
 function start(kind){
   mode=kind;
-  const candidates=mission.variants.map((_,i)=>i).filter(i=>i!==previous);
-  previous=shuffle(candidates)[0]??0;
+  if(!deck.length){
+    deck=shuffle(mission.variants.map((_,i)=>i));
+    if(deck.length>1&&deck.at(-1)===previous) deck.unshift(deck.pop());
+  }
+  previous=deck.pop();
+
   rounds=mission.build(mission.variants[previous]);
   if(kind==='review') rounds=rounds.filter(round=>missed.has(round.skill));
   if(kind==='ultimate') rounds=rounds.filter(round=>round.ultimate);
@@ -61,8 +72,24 @@ function render(){
   get('feedback').textContent='';
   get('next').hidden=true;
   form.replaceChildren();
+  const scene=get('scene');
+  if(scene&&mission.scene){
+    scene.replaceChildren();
+    for(const card of mission.scene(mission.variants[previous],position,mode)){
+      const tile=card.choice?button('',()=>grade(card.choice)):document.createElement('div');
+      tile.className='scene-card';
+      tile.dataset.state=card.state;
+      for(const [tag,value] of [['span',card.icon],['strong',card.label],['small',card.state]]){
+        const element=document.createElement(tag);
+        element.textContent=value;
+        tile.append(element);
+      }
+      (card.choice?form:scene).append(tile);
+    }
+  }
   form.onsubmit=event=>event.preventDefault();
   get('stage').focus();
+  if(form.children.length)return;
   if(round.options&&mode==='story'){
     shuffle(round.options).forEach(option=>form.append(button(option,()=>grade(option))));
     return;
@@ -91,7 +118,29 @@ function render(){
 function grade(value){
   if(locked||!value.trim()) return;
   const round=rounds[position];
-  const correct=[round.answer,...(round.alternatives??[])].some(answer=>normalize(answer)===normalize(value));
+  const answers=[(mode==='ultimate'?round.ultimateAnswer:mode==='review'?round.reviewAnswer:null)??round.answer,...(round.alternatives??[])];
+  const exact=answers.some(answer=>normalize(answer)===normalize(value));
+  const grammar=round.grammar;
+  let structure=false;
+  if(grammar){
+    const words=normalize(value).replace(/[,;:]/g,' ').split(/\s+/);
+    const prefix=grammar.prefix.map(normalize);
+    if(grammar.pronouns?.includes(words.slice(0,2).join(' ')))words.splice(0,2,prefix[0]);
+    if(grammar.pronouns?.includes(words[0]))words[0]=prefix[0];
+    const rest=words.slice(prefix.length);
+    structure=prefix.every((word,i)=>words[i]===word)&&
+      rest.some(word=>/^[a-z]{2,}ing$/.test(word))&&
+      !rest.some(word=>['not','never',"don't","doesn't"].includes(word));
+    const activity=normalize(grammar.activity).split(' ');
+    const typed=rest.slice(0,activity.length);
+    const near=(a,b)=>a===b||(Math.abs(a.length-b.length)<=1&&
+      [...a].some((_,i)=>a.slice(0,i)+a.slice(i+1)===b)||
+      a.length===b.length&&[...a].filter((c,i)=>c!==b[i]).length===1||
+      Math.abs(a.length-b.length)===1&&[...b].some((_,i)=>b.slice(0,i)+b.slice(i+1)===a));
+    structure=structure&&typed.length===activity.length&&typed.every((word,i)=>near(word,activity[i]));
+  }
+  const correct=exact||structure;
+  const note=correct&&!exact?' Structure correcte. Formulation proposée : '+answers[0]+'.':'';
   const rule=mission.rules[round.skill];
   if(!correct){
     errors++;
@@ -101,14 +150,15 @@ function grade(value){
       if(!rule) get('feedback').textContent+=' '+rounds[position-1].clue;
       return;
     }
-    results.push(rule+' Réponse possible : '+round.answer+'.');
+    results.push(rule+' Réponse possible : '+answers[0]+'.');
   }else if(mode==='review'){
     missed.delete(round.skill);
     save();
   }
+  if(mode==='ultimate'&&note)results.push(note.trim());
   locked=true;
   get('answer').querySelectorAll('button,input').forEach(node=>node.disabled=true);
-  get('feedback').textContent=mode==='ultimate'?'Réponse enregistrée.':mode==='review'?'Bien joué. '+rule:round.clue;
+  get('feedback').textContent=mode==='ultimate'?'Réponse enregistrée.':mode==='review'?'Bien joué. '+rule+note:round.clue+note;
   get('next').hidden=false;
   get('next').focus();
 }
@@ -116,9 +166,15 @@ get('next').onclick=()=>{
   position++;
   if(position<rounds.length){render();return;}
   screen('end');
-  get('outcome').textContent=mode==='review'?'Revanche terminée':mode==='ultimate'&&errors?'Dossier à reprendre':'Brevet retrouvé !';
+  get('outcome').textContent=mode==='review'?'Revanche terminée':mode==='ultimate'&&errors?'Dossier à reprendre':(mission.success??'Brevet retrouvé !');
   get('result').textContent=errors?errors+' erreur(s). '+results.join(' '):'Toutes les réponses sont justes.';
-  if(mode==='ultimate'&&!errors) get('result').textContent+=' '+rounds.at(-1).clue+' Tu récupères le brevet.';
+  if(mode==='ultimate'&&!errors) get('result').textContent+=' '+rounds.at(-1).clue+' '+(mission.success??'Tu récupères le brevet.');
+  if(mode==='ultimate'&&!errors&&results.length)get('result').textContent+=' '+results.join(' ');
+  if(mission.scene&&mode!=='review'&&(mode==='story'||!errors)){
+    progress++;
+    get('completed').textContent='Missions réussies : '+progress;
+    try{localStorage.setItem(mission.key+'-completed',String(progress));}catch{}
+  }
   get('outcome').focus();
 };
 get('start').onclick=()=>start('story');
