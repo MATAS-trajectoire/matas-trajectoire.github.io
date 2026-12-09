@@ -16,11 +16,12 @@ main{max-width:820px}main>a{font-weight:700;text-decoration:none}header{position
 #scene .scene-card{min-width:0;overflow-wrap:anywhere}
 #celebration{text-align:center;background:#fff0ce;color:#142c46;border-radius:14px;padding:18px;margin-bottom:16px}
 #celebration span{font-size:3rem}#celebration p{font-weight:800;margin:4px 0}
+#answer>button.answer-correct:disabled{background:#def3ec;color:#165c4d;border:2px solid #087e79;opacity:1}#answer>button.answer-correct:disabled strong{color:#165c4d}
 </style></head>
 <body><main><a href="../../../index.html">← Bibliothèque S-Cool</a>
 <header><p>ANGLAIS 9e · UNITÉ 1</p><h1>Le club mystère</h1><p>Présent simple · do et does · like + -ing</p><p>Parce que progresser, c'est cool !</p></header>
 <section id="menu"><picture><img class="festival" src="club-v2-images/fete.webp" width="1280" height="720" alt="Des élèves à la fête des clubs de leur école"></picture><div class="mission-kicker">DOSSIER 01 · FREE TIME · 5 MIN</div><h2>À toi de mener l’enquête !</h2><p>Trois clubs, des indices et un personnage à aider. Trouve le club qui lui correspond.</p><div class="mission-steps"><div><span>🔎</span><b>01 · Observe</b><small>Découvre son loisir.</small></div><div><span>💬</span><b>02 · Interroge</b><small>Pose deux questions en anglais.</small></div><div><span>🎯</span><b>03 · Résous</b><small>Choisis le club et explique ton choix.</small></div></div><button id="start">▶ Commencer la mission</button><div class="game-modes"><button id="review" disabled><span>↻</span><strong>Ma revanche</strong><small>Retravaille tes erreurs</small></button><button id="ultimate"><span>🏆</span><strong>Mode ultime</strong><small>Relève le défi sans aide</small></button></div></section>
-<section id="game" hidden><p id="progress"></p><div class="progress-track" id="visual-progress" aria-hidden="true"></div><h2 id="stage" tabindex="-1"></h2><div id="scene"></div><p id="evidence" hidden></p><p id="prompt"></p><form id="answer"></form><details id="reference"><summary>Fiche de grammaire</summary><ul id="rules"></ul></details><p id="feedback" role="status"></p><button id="next" hidden>Continuer</button></section>
+<section id="game" hidden><p id="progress"></p><div class="progress-track" id="visual-progress" aria-hidden="true"></div><h2 id="stage" tabindex="-1"></h2><div id="scene"></div><p id="evidence" hidden></p><p id="prompt"></p><form id="answer"></form><details id="reference"><summary>Explique-moi</summary><ul id="rules"></ul></details><p id="feedback" role="status"></p><button id="next" hidden>Continuer</button></section>
 <section id="end" hidden><div id="celebration" hidden><span aria-hidden="true">🏆</span><p>Mission accomplie</p></div><h2 id="outcome" tabindex="-1"></h2><p id="result"></p></section>
 <button id="back" hidden>Retour au dossier</button></main><script>document.addEventListener('DOMContentLoaded',()=>{const p=document.getElementById('progress'),bar=document.getElementById('visual-progress');const update=()=>{const m=p.textContent.match(/(\d+)\s*\/\s*(\d+)/);if(!m)return;bar.replaceChildren(...Array.from({length:Number(m[2])},(_,i)=>{const s=document.createElement('span');s.className=i<Number(m[1])-1?'done':i===Number(m[1])-1?'current':'';return s}))};new MutationObserver(update).observe(p,{childList:true,characterData:true,subtree:true});update()});</script><script>
 document.addEventListener('DOMContentLoaded',()=>{
@@ -43,5 +44,20 @@ document.addEventListener('DOMContentLoaded',()=>{
   new MutationObserver(()=>{
     document.getElementById('celebration').hidden=document.getElementById('outcome').textContent!=='Club trouvé !';
   }).observe(end,{childList:true,subtree:true});
+});
+</script><script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const form=document.getElementById('answer');
+ form.addEventListener('click',event=>{
+   const selected=event.target.closest('button');
+   if(!selected||selected.parentElement!==form||selected.classList.contains('validate-answer')||selected.disabled)return;
+   if(mode!=='story')return;
+   const round=rounds[position];
+   if(!round.options)return;
+   const value=selected.classList.contains('scene-card')?selected.querySelector('strong')?.textContent:selected.textContent;
+   if(value&&normalize(value)===normalize(round.answer)){
+     selected.classList.add('answer-correct');
+   }
+ },true);
 });
 </script></body></html>
