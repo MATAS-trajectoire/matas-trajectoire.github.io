@@ -100,7 +100,9 @@ function render(){
   input.autocomplete='off';
   input.autocapitalize='off';
   input.spellcheck=false;
-  form.append(input,button('Valider',()=>grade(input.value)));
+  const validate=button('Valider',()=>grade(input.value));
+  validate.className='validate-answer';
+  form.append(input,validate);
   form.onsubmit=event=>{event.preventDefault();grade(input.value);};
   if(round.tokens&&mode==='story'){
     const tokens=document.createElement('div');

@@ -1,10 +1,10 @@
 const clubs = [
-  {name:'Cinéma', english:'film', icon:'🎬', action:'making videos', french:'faire des vidéos', verb:'make', third:'makes', object:'videos'},
-  {name:'Théâtre', english:'drama', icon:'🎭', action:'acting', french:'jouer la comédie', verb:'act', third:'acts', object:'on stage'},
-  {name:'Photo', english:'photography', icon:'📷', action:'taking photos', synonyms:['taking pictures'], french:'prendre des photos', verb:'take', third:'takes', object:'photos'},
-  {name:'Musique', english:'music', icon:'🎸', action:'playing music', french:'jouer de la musique', verb:'play', third:'plays', object:'music'},
-  {name:'Dessin', english:'art', icon:'🎨', action:'drawing comics', french:'dessiner des bandes dessinées', verb:'draw', third:'draws', object:'comics'},
-  {name:'Échecs', english:'chess', icon:'♟️', action:'playing chess', french:'jouer aux échecs', verb:'play', third:'plays', object:'chess'}
+  {name:'Film Club', english:'film', icon:'🎬', action:'making videos', french:'faire des vidéos', verb:'make', third:'makes', object:'videos'},
+  {name:'Drama Club', english:'drama', icon:'🎭', action:'acting', french:'jouer la comédie', verb:'act', third:'acts', object:'on stage'},
+  {name:'Photography Club', english:'photography', icon:'📷', action:'taking photos', synonyms:['taking pictures'], french:'prendre des photos', verb:'take', third:'takes', object:'photos'},
+  {name:'Music Club', english:'music', icon:'🎸', action:'playing music', french:'jouer de la musique', verb:'play', third:'plays', object:'music'},
+  {name:'Art Club', english:'art', icon:'🎨', action:'drawing comics', french:'dessiner des bandes dessinées', verb:'draw', third:'draws', object:'comics'},
+  {name:'Chess Club', english:'chess', icon:'♟️', action:'playing chess', french:'jouer aux échecs', verb:'play', third:'plays', object:'chess'}
 ];
 const mission = {
   key:'scool-grammar-en-9e-u1',
