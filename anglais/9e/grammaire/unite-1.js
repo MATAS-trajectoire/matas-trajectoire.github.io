@@ -1,10 +1,10 @@
 const clubs = [
-  {name:'Cinéma', icon:'🎬', action:'making videos', french:'faire des vidéos', verb:'make', third:'makes', object:'videos'},
-  {name:'Théâtre', icon:'🎭', action:'acting', french:'jouer la comédie', verb:'act', third:'acts', object:'on stage'},
-  {name:'Photo', icon:'📷', action:'taking photos', synonyms:['taking pictures'], french:'prendre des photos', verb:'take', third:'takes', object:'photos'},
-  {name:'Musique', icon:'🎸', action:'playing music', french:'jouer de la musique', verb:'play', third:'plays', object:'music'},
-  {name:'Dessin', icon:'🎨', action:'drawing comics', french:'dessiner des bandes dessinées', verb:'draw', third:'draws', object:'comics'},
-  {name:'Échecs', icon:'♟️', action:'playing chess', french:'jouer aux échecs', verb:'play', third:'plays', object:'chess'}
+  {name:'Cinéma', english:'film', icon:'🎬', action:'making videos', french:'faire des vidéos', verb:'make', third:'makes', object:'videos'},
+  {name:'Théâtre', english:'drama', icon:'🎭', action:'acting', french:'jouer la comédie', verb:'act', third:'acts', object:'on stage'},
+  {name:'Photo', english:'photography', icon:'📷', action:'taking photos', synonyms:['taking pictures'], french:'prendre des photos', verb:'take', third:'takes', object:'photos'},
+  {name:'Musique', english:'music', icon:'🎸', action:'playing music', french:'jouer de la musique', verb:'play', third:'plays', object:'music'},
+  {name:'Dessin', english:'art', icon:'🎨', action:'drawing comics', french:'dessiner des bandes dessinées', verb:'draw', third:'draws', object:'comics'},
+  {name:'Échecs', english:'chess', icon:'♟️', action:'playing chess', french:'jouer aux échecs', verb:'play', third:'plays', object:'chess'}
 ];
 const mission = {
   key:'scool-grammar-en-9e-u1',
@@ -24,12 +24,15 @@ const mission = {
     const question=club=>aux+' '+subject+' like '+club.action;
     const formulations=(club,pattern)=>(plural?['they']:[name,'she','he','the student']).flatMap(person=>
       [club.action,...(club.synonyms??[])].map(activity=>pattern(person,activity)));
+    const pronoun=plural?'they':['Maya','Lina','Ava'].includes(name)?'she':'he';
+    const negative=plural?"don't":"doesn't";
+    const membership=plural?"aren't":"isn't";
     const probe=club=>({
       skill:'question',stage:club===target?'Vérifie le loisir':'Pose une question',
       prompt:(club===target?'Écris la question en anglais. ':'Touche les mots dans le bon ordre. ')+'Demande si '+(plural?'le duo aime ':'le personnage aime ')+club.french+'.',
       ultimate:'Demande en anglais si '+(plural?'le duo aime ':'le personnage aime ')+club.french+'.',
       answer:question(club), alternatives:formulations(club,(person,activity)=>aux+' '+person+' like '+activity), grammar:{prefix:[aux,subject,'like'],activity:club.action},
-      clue:club===target?'Oui, '+(plural?'ils aiment ':'le personnage aime ')+club.french+'.':'Non. On peut écarter le club '+club.name+'.'
+      clue:club===target?'Oui, '+(plural?'ils aiment ':'le personnage aime ')+club.french+'.':'No, '+pronoun+' '+negative+'. '+pronoun[0].toUpperCase()+pronoun.slice(1)+' '+membership+' in the '+club.english+' club.'
     });
     const reject=probe(other), confirm=probe(target);
     reject.tokens=reject.answer.split(' ');
