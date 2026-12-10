@@ -9,6 +9,9 @@ const photo=make('lina','photo'), model=make('leo','model'), voice=make('sam','g
 for(const [q,text,result] of [
  [photo,'She is taking photos.','ok'],
  [photo,"She's taking pictures.",'ok'],
+ [make('noah','cycle'),"Noah's cycling",'ok'],
+ [photo,'Lina’s taking pictures.','ok'],
+ [photo,'Noah’s taking pictures.',null],
  [photo,'Lina is taking photographs.','ok'],
  [photo,'  SHE   IS  TAKING photos !  ','ok'],
  [photo,'He is taking photos.','pronoun'],

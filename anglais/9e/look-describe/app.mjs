@@ -1,5 +1,5 @@
 import {motto,scenes,question,questions} from './data.mjs';
-import {rules,assess,answerChoices} from './check.mjs';
+import {rules,assess,answerChoices} from './check.mjs?v=2';
 import {load,save,shuffle} from './state.mjs';
 
 const app=document.querySelector('#app');

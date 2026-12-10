@@ -17,7 +17,11 @@ const activitiesFor=a=>[a.ing+' '+a.object,...a.aliases];
 const fail=(code,detail)=>({ok:false,code,detail:detail??rules[code]?.[1]??'Écris une phrase complète qui décrit l’action observée.'});
 const ok=()=>({ok:true});
 export function assess(q,raw){
- const text=normalize(raw);
+ const normalized=normalize(raw);
+ const name=normalize(q.actors[0].person.name);
+ const contraction=name+"'s ";
+ const text=q.actors.length===1&&normalized.startsWith(contraction)
+  ?name+' is '+normalized.slice(contraction.length):normalized;
  if(!text)return fail(null,'Écris ou choisis une réponse.');
  const {actors,pronoun,aux,action}=q;
  const names=actors.map(x=>normalize(x.person.name));
