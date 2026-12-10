@@ -32,7 +32,7 @@ export const serialize=tokens=>tokens.map(t=>t.text).join(' ').replace(/ ([.,])/
 const roots=[
  ['Le','joueur','rapide','attrape','un','ballon','rattrape','lance','pose'],
  ['La','gardienne','attentive','arrête','un','tir','observe','tente','évite'],
- ['Le','cycliste','prudent','vérifie','un','frein','examine','teste','règle'],
+ ['Le','cycliste','prudent','vérifie','ses','freins','inspecte','teste','règle'],
  ['La','musicienne','concentrée','répète','un','morceau','écoute','enregistre','joue'],
  ['Le','guitariste','souriant','accorde','une','guitare','prend','range','essaie'],
  ['La','photographe','curieuse','cadre','un','portrait','prépare','imprime','montre'],
@@ -61,18 +61,25 @@ const roots=[
 const frames=[
  x=>[x.det,x.n,x.v,x.od,x.o],
  x=>[x.det,x.n,x.a,x.v,x.od,x.o],
- x=>[x.det,x.n,x.v,x.od,x.o,tok('ici','b')],
+ x=>[x.det,x.n,x.v,x.od,x.o,tok(x.n.text==='danseuse'?'ici':'d’abord','b')],
  x=>[x.p,x.v,x.od,x.o,tok('aujourd’hui','b')],
- x=>[x.det,x.n,x.v2,x.od,x.o,tok('dans','r'),tok('la','d'),tok('salle','n')],
+ x=>[x.det,x.n,x.v2,x.od,x.o,...x.place],
  x=>[tok('Tiens','i'),tok('!'),x.det,x.n,x.v2,x.od,x.o],
- x=>[x.det,x.n,x.a,x.v3,x.od,x.o,tok('et','c'),x.p2,tok(/^[aeiouéèê]/i.test(x.v4.text)?'l’':x.gender,'p'),x.v4],
+ x=>[x.det,x.n,x.a,x.v3,x.od,x.o,tok('et','c'),x.p2,tok(x.gender!=='les'&&/^[aeiouéèê]/i.test(x.v4.text)?'l’':x.gender,'p'),x.v4],
  x=>[x.det,x.n,x.v3,tok('vite','b'),x.od,x.o],
- x=>[x.p,x.v4,x.od,x.o,tok('avant','r'),tok('la','d'),tok('pause','n')],
- x=>[tok('Ouf','i'),tok('!'),x.det,x.n,x.v4,x.od,x.o,tok('sans','r'),tok('bruit','n')]
+ x=>[tok('Avant','r'),tok('la','d'),tok('pause','n'),tok(','),tok(x.p.text.toLowerCase(),'p'),x.v4,x.od,x.o],
+ x=>[tok('Ouf','i'),tok('!'),x.det,x.n,x.v4,x.od,x.o,tok('enfin','b')]
 ];
-const rows=roots.map(([det,n,a,v,od,o,v2,v3,v4])=>({
+const settings=[
+ ['sur','le','terrain'],['près de','la','cage'],['dans','le','garage'],['dans','le','studio'],['dans','la','loge'],
+ ['dans','son','studio'],['sur','le','papier'],['dans','le','laboratoire'],['dans','le','laboratoire'],['près de','la','rampe'],
+ ['dans','le','studio'],['dans','sa','chambre'],['dans','le','jardin'],['dans','le','laboratoire'],['dans','la','cuisine'],
+ ['dans','le','train'],['dans','le','hangar'],['près de','la','paroi'],['dans','le','vestiaire'],['dans','le','studio'],
+ ['dans','le','garage'],['dans','son','atelier'],['dans','la','bibliothèque'],['dans','sa','chambre'],['dans','le','garage']
+];
+const rows=roots.map(([det,n,a,v,od,o,v2,v3,v4],i)=>({
  det:tok(det,'d'),n:tok(n,'n'),a:tok(a,'a'),v:tok(v,'v'),v2:tok(v2,'v'),v3:tok(v3,'v'),v4:tok(v4,'v'),od:tok(od,'d'),o:tok(o,'n'),
- p:tok(det==='Le'?'Il':'Elle','p'),p2:tok(det==='Le'?'il':'elle','p'),gender:od==='un'?'le':'la'
+ p:tok(det==='Le'?'Il':'Elle','p'),p2:tok(det==='Le'?'il':'elle','p'),gender:od==='ses'?'les':od==='un'?'le':'la',place:settings[i].map((text,j)=>tok(text,'rdn'[j]))
 }));
 const annotated=[
  'Le~d|petit~a|chat~n|noir~a|observe~v|attentivement~b|les~d|oiseaux~n|du~r|jardin~n|.',

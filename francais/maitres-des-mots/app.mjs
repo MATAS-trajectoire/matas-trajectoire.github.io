@@ -1,7 +1,9 @@
-import {motto,grammar,levels,modes,counts,serialize} from './bank.mjs';
-import {keys,title,normalize,shuffle,classHelp,issue,evaluate,session,candidates} from './engine.mjs?v=2';
-import {load,save,note,summary,diagnosis,concern} from './progress.mjs';
-import {practice} from './review.mjs';
+import {motto,grammar,levels,modes,serialize} from './bank.mjs?v=3';
+import {keys,title,normalize,shuffle,classHelp,evaluate,session,candidates} from './engine.mjs?v=3';
+import {load,save,note,summary,diagnosis,concern} from './progress.mjs?v=3';
+import {practice} from './review.mjs?v=3';
+import {stepsFor} from './stages.mjs?v=3';
+import {actionCard,icon} from './ui.mjs?v=3';
 
 const root=document.querySelector('#app'), params=new URLSearchParams(location.search);
 const storage=params.has('validation')?sessionStorage:localStorage;
@@ -22,13 +24,28 @@ function photo(file,cls=''){const n=el('img','',cls);n.src='images/'+file+'.webp
 const pending=()=>Object.values(state.pending);
 const allowed=()=>[...levels[level-1][1]];
 const modeLabel=id=>modes.find(x=>x[0]===id)?.[1]??({diagnostic:'Diagnostic',ultime:'Mode ultime'})[id];
+function confirmQuit(after){
+ const dialog=el('dialog','','quit-dialog');
+ const title=el('h2','Quitter l’activité ?');title.id='quit-title';
+ dialog.setAttribute('aria-labelledby',title.id);
+ const p=el('p','Ta partie en cours sera interrompue. Les progrès déjà enregistrés seront conservés.');
+ const buttons=el('div','','commands');
+ const stay=button('Continuer à jouer',()=>dialog.close(),'secondary');
+ const quit=button('Quitter',()=>{dialog.close();after();},'dark');
+ buttons.append(stay,quit);dialog.append(title,p,buttons);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.append(dialog);dialog.showModal();stay.focus();
+}
 function shell(title,badge='FRANÇAIS · S-COOL'){
  root.replaceChildren();
  const nav=el('nav');
- nav.append(link('Retour à la bibliothèque',library),button('Les maîtres des mots',()=>{
-  if((run||recovery)&&!confirm('Quitter cette session ?'))return;
-  home();
- },'quiet'));
+ const back=link('Retour à la bibliothèque',library);
+ back.addEventListener('click',event=>{
+  if(!run&&!recovery)return;
+  event.preventDefault();confirmQuit(()=>{location.href=library;});
+ });
+ nav.append(back,(run||recovery)?button('Quitter l’activité',()=>confirmQuit(home),'quiet'):
+  button('Les maîtres des mots',home,'quiet'));
  const h=el('header','','mast');h.append(el('p',badge),el('h1','Les maîtres des mots'));
  const panel=el('section','','panel');
  const heading=el('h2',title);heading.tabIndex=-1;panel.append(heading);
@@ -59,51 +76,83 @@ function home(){
   grid.append(tile);
  }
  p.append(grid);
- const row=el('div','','commands');
- const review=button('Ma revanche',startReview,'secondary');review.disabled=!pending().length;
- row.append(button('Parcours progressif',()=>setup('chasseur')),button('Diagnostic facultatif',()=>start('diagnostic'),'secondary'),
-  button('Mes progrès',dashboard,'secondary'),button('Aide-mémoire',reference,'secondary'),review,button('Mode ultime',()=>setup('ultime'),'dark'));
- p.append(row,el('p',motto,'motto'));
+ const tools=el('div','','action-grid');
+ tools.append(actionCard('Diagnostic','Fais le point','clipboard',()=>start('diagnostic')),
+  actionCard('Mes progrès','Observe ton évolution','chart',dashboard),
+  actionCard('Aide-mémoire','Retrouve les règles','book',reference),
+  actionCard('Ma revanche',pending().length?'Retravaille tes difficultés':'Après une difficulté repérée','target',startReview,{style:'teal',disabled:!pending().length}));
+ p.append(el('h3','À toi de jouer !'),
+  actionCard('Parcours progressif','Progresse à ton rythme, niveau après niveau.','route',()=>setup('chasseur'),{style:'gold',wide:true}),
+  el('h3','Mes outils'),tools,el('h3','Prêt à te dépasser ?'),
+  actionCard('Mode ultime','Teste tes connaissances sans aucune aide.','cup',()=>setup('ultime'),{style:'ultimate',wide:true}),el('p',motto,'motto'));
 }
 function setup(id){
  run=recovery=null;
  const p=shell(modeLabel(id));
- const label=el('label','Niveau');label.htmlFor='level';
- const select=el('select');select.id='level';
- levels.forEach(([name],i)=>{
-  const option=el('option',(i+1)+' · '+name);option.value=i+1;option.selected=i+1===level;select.append(option);
- });
- select.addEventListener('change',()=>{
-  level=Number(select.value);selected=selected.filter(c=>allowed().includes(c));setup(id);
- });
- const set=el('fieldset','','filters');set.append(el('legend','Classes à travailler'),el('p','Sans sélection, toutes les classes disponibles pour ce niveau sont incluses.'));
- for(const c of allowed()){
-  const row=el('label');const input=el('input');input.type='checkbox';input.checked=selected.includes(c);
-  input.addEventListener('change',()=>{
-   selected=input.checked?[...selected,c]:selected.filter(x=>x!==c);status();
-  });
-  row.append(input,badge(c));set.append(row);
+ const description=id==='cameleon'?'Un même mot, plusieurs identités !':modes.find(m=>m[0]===id)?.[2]??'Choisis un niveau et des classes pour ton épreuve.';
+ p.append(el('p',description),el('h3','Choisis ton niveau'));
+ const grid=el('div','','action-grid');
+ for(const [[name],i] of levels.map((x,i)=>[x,i])){
+  const b=button(name,()=>{
+   level=i+1;setup(id);
+  },'level-card');
+  b.prepend(el('strong',String(i+1),'level-number'));
+  b.setAttribute('aria-pressed',String(i+1===level));
+  b.append(el('span',i+1===level?'✓':'○','indicator'));grid.append(b);
  }
- const message=el('p');
- const go=button(id==='ultime'?'Démarrer le Mode ultime':'Commencer',()=>start(id));
- const status=()=>{
-  const options=id==='ultime'?session(id,level,selected):candidates(id,level,selected);
-  go.disabled=!options.length;
-  message.textContent=go.disabled?'Ce niveau ne propose pas d’exercice pour cette sélection. Essaie un autre niveau ou une autre classe.':id==='ultime'?(selected.length?'Épreuve ciblée.':'Épreuve générale au niveau choisi.')+' Le bilan arrive à la fin.':'';
- };
- p.append(label,select,set,message,go);
- if(id==='ultime')p.append(button('Mode ultime général',()=>{level=6;selected=[];start('ultime');},'dark'));
- status();
+ p.append(grid,el('h3','Choisis les classes à travailler'));
+ const options=el('div','','action-grid');
+ function availableClasses(){
+  if(id==='ultime')return allowed();
+  return allowed().filter(c=>candidates(id,level,[c]).length);
+ }
+ const available=availableClasses();
+ const unavailable=selected.filter(c=>!available.includes(c));
+ if(unavailable.length){
+  selected=selected.filter(c=>available.includes(c));
+  p.append(card('Classes indisponibles à ce niveau',unavailable.map(title).join(' · ')+'. La sélection a été actualisée.'));
+ }
+ const message=el('p'), total=el('p');
+ let plan=[];
+ const go=actionCard('C’est parti !','','play',()=>start(id,plan),{style:'gold',wide:true});
+ function filters(){
+  options.replaceChildren();
+  const all=button('Toutes les classes du niveau',()=>{selected=[];filters();},'all-classes');
+  all.setAttribute('aria-pressed',String(!selected.length));options.append(all);
+  for(const c of available){
+   const current=selected.includes(c);
+   const b=button(title(c),()=>{selected=current?selected.filter(x=>x!==c):[...selected,c];filters();},'select-class');
+   b.style.setProperty('--class-color',grammar[c][1]);
+   b.setAttribute('aria-pressed',String(current));
+   b.append(el('span',current?'✓':'○','indicator'));options.append(b);
+  }
+  plan=session(id,level,selected);
+  const missing=selected.filter(c=>!plan.some(t=>t.classes.includes(c)));
+  go.disabled=!plan.length||!!missing.length;
+  message.textContent=!plan.length?'Essaie un autre niveau ou d’autres classes.':missing.length?
+   'Cette combinaison ne tient pas dans une session. Réduis la sélection ou choisis toutes les classes.':
+   id==='ultime'?(selected.length?'Épreuve ciblée.':'Épreuve générale au niveau choisi.')+' Le bilan arrive à la fin.':
+   (available.length<allowed().length?'Les cartes affichent les classes disponibles dans cette activité.':'');
+  const n=new Set(plan.flatMap(t=>t.classes)).size;
+  total.textContent='Niveau '+level+' · '+n+' classe'+(n===1?'':'s')+' · '+plan.length+' question'+(plan.length===1?'':'s')+' · '+(id==='ultime'?'Épreuve':'Entraînement');
+ }
+ p.append(options,el('h3','Ta mission'),total,message,go);
+ if(id==='ultime')p.append(actionCard('Mode ultime général','Toutes les classes','cup',()=>{level=6;selected=[];start('ultime');},{style:'ultimate',wide:true}));
+ p.append(el('p',motto,'motto'));filters();
 }
-function progress(host,i,total){
+function progress(host,i,total,sub=null,steps=0){
  const bar=el('div','','segments');bar.setAttribute('aria-hidden','true');
  for(let j=0;j<total;j++)bar.append(el('span','',j<i?'done':j===i?'current':''));
- host.append(el('p','Question '+(i+1)+' sur '+total,'counter'),bar);
+ host.append(el('p','Question '+(i+1)+' sur '+total+(sub?' · Étape '+sub+' sur '+steps:''),'counter'),bar);
 }
-function start(mode){
- const list=session(mode,level,selected);
+function start(mode,plan=null){
+ let list=plan??session(mode,level,selected);
+ if(params.has('validation')&&params.get('fixture')==='danseuse'&&mode==='chasseur'){
+  const fixture=candidates('chasseur',3,['b']).find(t=>t.s.text==='La danseuse répète un pas ici.');
+  if(fixture)list=[fixture];
+ }
  if(!list.length)return;
- run={mode,list,i:0,records:[],errors:0,first:true,hint:false};
+ run={mode,list,i:0,sub:0,stepRecords:[],records:[],errors:0,hint:false,earlier:new Set(pending().map(p=>p.key)),newIssues:new Set()};
  recovery=null;render();
 }
 function classesRow(keys){
@@ -147,17 +196,6 @@ function buildWordLine(sentence,selection,onToggle){
  });
  return span;
 }
-function choose(host,options,onSelect){
- const row=el('div','','option-row');
- for(const [value,label] of options){
-  const tile=button(label,()=>{
-   for(const x of row.children)x.setAttribute('aria-pressed','false');
-   tile.setAttribute('aria-pressed','true');onSelect(value);
-  },'option');
-  tile.setAttribute('aria-pressed','false');row.append(tile);
- }
- host.append(row);
-}
 const optionsFor=classes=>classes.map(c=>[c,title(c)]);
 function highlighted(s,i){
  const p=el('p','','sentence');
@@ -179,44 +217,37 @@ function wordButtons(host,words,get,set){
  }
  host.append(tiles,button('Effacer',()=>{set('');for(const b of tiles.children)b.disabled=false;},'quiet'));
 }
-function taskUI(host,t,submit,{blind=false,onSubError=()=>{}}={}){
+function taskUI(host,t,submit,{blind=false}={}){
  const controls=el('div','','exercise');
  controls.dataset.task=t.id;controls.dataset.kind=t.kind;
  host.append(controls);
  let getter;
  if(t.kind==='hunt'){
-  const picked=new Set();if(t.count&&!blind)controls.append(el('p',t.count+' mot'+(t.count>1?'s':'')+' à trouver.'));
-  const wordline=buildWordLine(t.s,picked);controls.append(wordline);getter=()=>[...picked];
- }else if(t.kind==='tri'){
-  const picked=[];
-  t.items.forEach((x,i)=>{
-   controls.append(highlighted(x.s,x.index));
-   choose(controls,optionsFor(t.choices),c=>{picked[i]=c;});
-  });getter=()=>t.items.every((_,i)=>picked[i])?picked:null;
- }else if(t.kind==='cam'){
-  const picked=[];
-  for(const [i,{line}] of t.lines.entries()){
-   const p=el('p','','sentence'), re=new RegExp('(?<![\\p{L}])'+t.pair.word+'(?![\\p{L}])','iu');
-   const found=line.match(re);
-   if(found)p.append(line.slice(0,found.index),el('strong',found[0],'highlight'),line.slice(found.index+found[0].length));
-   else p.textContent=line;
-   controls.append(p);choose(controls,optionsFor(t.choices),c=>{picked[i]=c;});
+  const picked=new Set();
+  if(t.count&&!blind)controls.append(el('p',t.count+' mot'+(t.count>1?'s':'')+' à trouver.'));
+  const wordline=buildWordLine(t.s,picked,()=>{
+   for(const tile of wordline.querySelectorAll('.word'))tile.classList.remove('wrong','good');
+  });
+  controls.append(wordline);getter=()=>[...picked];
+ }else if(t.kind==='single'||t.kind==='tri'){
+  if(t.kind==='tri')controls.append(highlighted(t.items[0].s,t.items[0].index));
+  else if(t.line){
+   const p=el('p','','sentence');
+   const found=t.word?t.line.match(new RegExp('(?<![\\p{L}])'+t.word+'(?![\\p{L}])','iu')):null;
+   if(found)p.append(t.line.slice(0,found.index),el('strong',found[0],'highlight'),t.line.slice(found.index+found[0].length));
+   else p.textContent=t.line;
+   controls.append(p);
   }
-  if(t.just)choose(controls,t.manipulations.map(x=>[x,x]),x=>{picked[2]=x;});
-  getter=()=>picked[0]&&picked[1]&&(!t.just||picked[2])?picked:null;
- }else if(t.kind==='odd'){
-  const values={word:null,common:null};
+  const choices=t.kind==='single'?t.options:optionsFor(t.choices);
   const row=el('div','','option-row');
-  for(const x of shuffle(t.entry.items)){
-   const b=button(x.line===x.word?x.word:x.word+' · '+x.line,()=>{
-    for(const btn of row.children)btn.setAttribute('aria-pressed','false');
-    b.setAttribute('aria-pressed','true');values.word=x.word;
+  for(const [value,label] of shuffle(choices)){
+   const b=button(label,()=>{
+    for(const item of row.children)item.classList.remove('wrong');
+    submit(t.kind==='tri'?[value]:value,b);
    },'option');
-   b.setAttribute('aria-pressed','false');row.append(b);
+   row.append(b);
   }
-  controls.append(row,el('p','Quelle classe les trois autres mots ont-ils en commun ?'));
-  choose(controls,optionsFor([...new Set([...t.classes,...allowed()])]),c=>{values.common=c;});
-  getter=()=>values.word&&values.common?values:null;
+  controls.append(row);return controls;
  }else if(t.kind==='lab'){
   controls.append(classesRow(t.entry.classes));
   if(t.phase===2){
@@ -244,30 +275,9 @@ function taskUI(host,t,submit,{blind=false,onSubError=()=>{}}={}){
   }
  }else{
   const e=t.entry;
-  if(t.kind==='transform'||e.transform||blind){
-   controls.append(el('p',e.before??e.bad.join(' ')+'.','sentence'));
-   const input=editor(controls,'Réécris la phrase entière…');getter=()=>input.value.trim()||null;
-  }else{
-   let word=null,cls=null;
-   const wrong=e.bad.findIndex((x,i)=>x!==e.correct[i]);
-   choose(controls,e.bad.map((x,i)=>[i,x]),i=>{word=i;});
-   const prompt=el('p','Quelle est la classe du mot à modifier ?');
-   controls.append(prompt);choose(controls,optionsFor(allowed().includes(e.focus)?allowed():keys),c=>{cls=c;});
-   const feedback=el('p');feedback.setAttribute('role','status');
-   const observe=button('Vérifier mon analyse',()=>{
-    if(word===null||!cls){feedback.textContent='Choisis un mot et une classe.';return;}
-    if(word!==wrong||cls!==e.focus){
-     feedback.textContent=word!==wrong?'Relis la phrase en comparant le sujet, le verbe et le groupe nominal.':'Le mot est repéré. Vérifie sa classe.';
-     feedback.className='bubble wrong';
-     onSubError(word===wrong?issue(e.focus,cls):issue(e.focus,null,'accord','repérage'));return;
-    }
-    controls.replaceChildren(el('p','✓ Mot repéré : '+e.bad[wrong]+' · '+title(e.focus)+'.','bubble good'),el('p',e.bad.join(' ')+'.','sentence'));
-    const input=editor(controls,'Réécris la phrase entière…');
-    controls.append(button('Valider',()=>submit(input.value.trim()||null)));
-   });
-   controls.append(observe,feedback);
-   return controls;
-  }
+  controls.append(el('p',e.before??e.bad.join(' ')+'.','sentence'));
+  const input=editor(controls,'Réécris la phrase entière…');
+  getter=()=>input.value.trim()||null;
  }
  controls.append(button('Valider',()=>submit(getter())));
  return controls;
@@ -276,64 +286,88 @@ function help(host,t,onOpen){
  const details=el('details','','aids');details.append(el('summary','Explique-moi'));
  details.addEventListener('toggle',()=>{if(details.open)onOpen?.();});
  // Sorting and the two contexts use neutral procedures before the answer.
- const hints=t.kind==='tri'||t.kind==='cam'||t.kind==='odd'?
+ const hints=t.kind==='tri'||t.kind==='single'?
   ['Cherche les mots voisins. Essaie de mettre un déterminant devant, de changer le temps ou de modifier le nombre.']:
   t.kind==='repair'||t.kind==='transform'?[t.entry.rule]:t.classes.map(classHelp);
  for(const hint of hints)details.append(el('p',hint));
  host.append(details);return details;
 }
 function render(){
- const t=run.list[run.i], blind=['ultime','diagnostic'].includes(run.mode);
+ const parent=run.list[run.i], blind=['ultime','diagnostic'].includes(run.mode);
+ const steps=stepsFor(parent,blind), t=steps[run.sub];
  const p=shell(modeLabel(run.mode),blind?modeLabel(run.mode).toUpperCase():'NIVEAU '+level+' · '+levels[level-1][0]);
- progress(p,run.i,run.list.length);p.append(el('p',blind&&t.kind==='repair'&&!t.entry.transform?'Réécris la phrase en corrigeant l’accord.':t.prompt,'prompt'));
- let locked=false,controls,hints;
+ progress(p,run.i,run.list.length,steps.length>1?run.sub+1:null,steps.length);
+ p.append(el('p',blind&&t.kind==='repair'&&!t.entry.transform?'Réécris la phrase en corrigeant l’accord.':t.prompt,'prompt'));
+ let locked=false,controls,hints,last='';
  const feedback=el('div');feedback.setAttribute('role','status');
- const subError=problem=>{
-  run.errors++;run.first=false;
-  note(state,t,{ok:false,misses:[problem]},false);persist();
- };
- const submit=value=>{
+ const submit=(value,selectedTile)=>{
   if(locked)return;
   if(value===null||(t.kind==='hunt'&&!value.length)){
    feedback.replaceChildren(card('Réponse attendue','Fais ta sélection ou écris ta réponse.'));return;
   }
-  const result=evaluate(t,value);
-  note(state,t,result,run.first&&!run.hint);persist();
-  if(!blind&&!result.ok&&!result.manual){
-   run.errors++;run.first=false;
-   if(t.kind==='hunt'){
-    for(const tile of controls.querySelectorAll('button.word')){
-     const i=Number(tile.dataset.word);
-     tile.classList.toggle('wrong',result.wrong.includes(i));
-     tile.classList.toggle('good',value.includes(i)&&!result.wrong.includes(i));
-    }
-   }
-   feedback.replaceChildren(card('À vérifier',result.detail,'wrong'));
-   if(t.kind==='hunt'&&result.missing.length){
-    const reveal=el('details');
-    reveal.append(el('summary','Voir les mots oubliés'),el('p',result.missing.map(i=>t.s.tokens[i].text).join(' · ')));
-    feedback.append(reveal);
-   }
+  const signature=JSON.stringify(t.kind==='hunt'?[...value].sort((a,b)=>a-b):typeof value==='string'?normalize(value):value);
+  if(signature===last){
+   if(selectedTile)selectedTile.classList.add('wrong');
    return;
   }
-  locked=true;run.records.push({t,result,value});
+  const first=!last;last=signature;
+  const result=evaluate(t,value);
+  const isClassification=t.kind==='single'||t.kind==='tri'||t.kind==='hunt';
+  note(state,isClassification?t:{...t,classes:[]},result,first&&!run.hint);
+  for(const issue of result.misses)run.newIssues.add(issue.key);
+  persist();
+  if(!blind&&!result.ok&&!result.manual){
+   run.errors++;selectedTile?.classList.add('wrong');
+   if(t.kind==='hunt')for(const tile of controls.querySelectorAll('button.word')){
+    const i=Number(tile.dataset.word);
+    tile.classList.toggle('wrong',result.wrong.includes(i));
+    tile.classList.toggle('good',value.includes(i)&&!result.wrong.includes(i));
+   }
+   feedback.replaceChildren(card('À vérifier',result.detail,'wrong'));
+   return;
+  }
+  locked=true;run.stepRecords.push({t,result,value});
   if(blind&&!result.ok)run.errors++;
-  controls.replaceChildren();if(hints)hints.hidden=true;
+  if(hints)hints.hidden=true;
+  if(blind)controls.replaceChildren();
+  else {
+   controls.classList.add('correct-context');
+   for(const control of controls.querySelectorAll('button,input,textarea')){
+    control.disabled=true;
+    if(control.textContent==='Valider'||control.textContent==='Effacer')control.hidden=true;
+   }
+   if(selectedTile)selectedTile.classList.add('good');
+   if(t.kind==='hunt')for(const tile of controls.querySelectorAll('button.word')){
+    tile.classList.remove('wrong');tile.classList.toggle('good',value.includes(Number(tile.dataset.word)));
+   }
+  }
   const main=blind?card('','Réponse enregistrée.'):result.manual?card('Autocorrection guidée',result.detail):card('✓ Bien joué !',result.detail,'good');
   feedback.replaceChildren(main);
-  if(!blind){
-   if(result.text)feedback.append(card(result.manual?'Exemple possible':'Vérification',result.text));
-   if(result.manual)feedback.append(card('Ta phrase',value),el('p','Suis-je l’ordre demandé ? Les mots s’accordent-ils dans chaque groupe nominal ? Le verbe s’accorde-t-il avec son sujet ? Tu peux aussi demander une validation à l’enseignant.'));
-   feedback.append(classesRow(t.classes));
-  }
-  const next=button(run.i===run.list.length-1?'Voir mon bilan':'Continuer',()=>{
-   run.i++;run.first=true;run.hint=false;
-   if(run.i===run.list.length)finish();else render();
+  if(result.manual&&!blind)feedback.append(card('Exemple possible',result.text),el('p','Suis-je l’ordre demandé ? Les mots s’accordent-ils dans le groupe nominal ? Le verbe s’accorde-t-il avec son sujet ? Tu peux aussi demander une validation à l’enseignant.'));
+  const next=button(run.sub===steps.length-1&&run.i===run.list.length-1&&!(parent.kind==='cam'&&!blind)?'Voir mon bilan':'Continuer',()=>{
+   if(run.sub<steps.length-1){run.sub++;run.hint=false;render();return;}
+   const evaluated=run.stepRecords;
+   const result={ok:evaluated.every(x=>x.result.ok),manual:evaluated.some(x=>x.result.manual),misses:evaluated.flatMap(x=>x.result.misses),text:evaluated.map(x=>x.result.text).join(' · '),detail:evaluated.map(x=>x.result.detail).join(' ')};
+   run.records.push({t:parent,result,steps:evaluated});
+   if(parent.kind==='cam'&&!blind)camSummary(parent);else advance();
   });
   feedback.append(next);next.focus();
  };
- controls=taskUI(p,t,submit,{blind,onSubError:subError});
+ controls=taskUI(p,t,submit,{blind});
  p.append(feedback);if(!blind)hints=help(p,t,()=>{if(run)run.hint=true;});
+}
+function camSummary(t){
+ const p=shell('Deux phrases, deux classes','CAMÉLÉON GRAMMATICAL');
+ progress(p,run.i,run.list.length);
+ for(const [i,line] of t.pair.lines.entries()){
+  const row=card('',line);row.append(badge(t.pair.classes[i]));p.append(row);
+ }
+ p.append(el('p','Un même mot peut changer de classe grammaticale selon son utilisation dans la phrase.'));
+ p.append(button(run.i===run.list.length-1?'Voir mon bilan':'Mot suivant',advance));
+}
+function advance(){
+ run.i++;run.sub=0;run.stepRecords=[];run.hint=false;
+ if(run.i===run.list.length)finish();else render();
 }
 function finish(){
  const done=run;run=null;state.sessions++;
@@ -343,7 +377,16 @@ function finish(){
  const score=graded.filter(r=>r.result.ok).length;
  const p=shell(done.mode==='diagnostic'?'Ton profil':done.mode==='ultime'?'Épreuve terminée !':'Mission accomplie !');
  const label=graded.length?score+' / '+graded.length+' réponses réussies':'Productions à relire';
- const hero=el('div','','victory');hero.append(el('strong',label));p.append(hero);
+ const hero=el('div','','victory result-banner');
+ if(done.mode!=='diagnostic'){
+  hero.append(photo('victoire','result-art'),icon('cup'),el('p',done.mode==='ultime'?'MODE ULTIME':'MISSION ACCOMPLIE !','result-kicker'));
+ }
+ hero.append(el('strong',label,'result-score'));
+ if(done.mode!=='diagnostic'){
+  hero.append(el('p',done.errors===0?'Bravo ! Aucune erreur.':done.mode==='ultime'?
+   'Tu peux revoir les réponses dans le bilan.':done.errors===1?'Une erreur corrigée. Bien joué !':done.errors+' erreurs corrigées. Tu as persévéré !'));
+ }
+ p.append(hero);
  if(done.mode==='diagnostic'){
   for(const c of keys){
    const x=state.diagnostic[c],row=card('',x.status+' · '+x.correct+' sur '+x.count);
@@ -356,7 +399,7 @@ function finish(){
  }else{
   const classes=[...new Set(done.records.flatMap(r=>r.t.classes))];
   p.append(el('h3','Classes travaillées'),classesRow(classes));
-  if(done.mode!=='ultime')p.append(el('p',done.errors+' tentative'+(done.errors===1?' corrigée':'s corrigées')+'. Les progrès autonomes sont visibles dans Mes progrès.'));
+
  }
  if(['ultime','diagnostic'].includes(done.mode))for(const {t,result} of graded){
   const text=t.s?.text??t.items?.map(x=>x.s.text).join(' / ')??t.pair?.lines.join(' / ')??t.entry?.before??t.entry?.bad?.join(' ')??t.prompt;
@@ -365,13 +408,19 @@ function finish(){
   if(result.misses.length)row.append(el('p','À travailler · '+result.misses.map(concern).join(' · ')));
   p.append(row);
  }
- const choices=[['Rejouer',()=>start(done.mode)],['Choisir une autre activité',home],['Mes progrès',dashboard]];
- if(level<6&&done.mode!=='diagnostic')choices.splice(1,0,['Passer au niveau suivant',()=>{level++;setup(done.mode);}]);
- if(pending().length){
-  p.append(el('h3','Difficultés à retravailler'),el('p',[...new Set(pending().map(concern))].join(' · ')));
-  choices.push(['Ma revanche',startReview]);
- }
- actions(p,choices);p.append(el('p',motto,'motto'));
+ const current=pending().filter(issue=>done.newIssues.has(issue.key));
+ const earlier=pending().filter(issue=>done.earlier.has(issue.key)&&!done.newIssues.has(issue.key));
+ if(current.length)p.append(card('À retravailler après cette session',[...new Set(current.map(concern))].join(' · ')));
+ if(earlier.length)p.append(card('Un défi à relever','Activités précédentes · '+[...new Set(earlier.map(concern))].join(' · ')));
+ const nextLevel=level<6&&done.mode!=='diagnostic';
+ p.append(actionCard(nextLevel?'Niveau suivant':'Choisir un nouveau défi',nextLevel?'Prêt pour un nouveau défi ?':'Découvre une autre activité.','rocket',()=>{
+  if(nextLevel){level++;setup(done.mode);}else home();
+ },{style:'gold',wide:true}));
+ const grid=el('div','','action-grid');
+ grid.append(actionCard('Rejouer','','reload',()=>start(done.mode),{style:'night'}),
+  actionCard('Ma revanche',pending().length?'':'Aucune difficulté enregistrée','target',startReview,{style:'teal',disabled:!pending().length}),
+  actionCard('Mes progrès','','chart',dashboard),actionCard('Autre activité','','grid',home));
+ p.append(grid,link('Retour à la bibliothèque',library),el('p',motto,'motto'));
 }
 function startReview(){
  if(!pending().length)return;
@@ -386,7 +435,7 @@ function renderReview(){
  }
  const p=shell(['Je comprends','Je m’entraîne','Je vérifie'][phase],'MA REVANCHE');
  progress(p,i,items.length);p.append(el('p',concern(problem),'prompt'));
- const nextPhase=n=>{recovery.seen.push(x.t.id);recovery.phase=n;recovery.plan=null;renderReview();};
+ const nextPhase=n=>{recovery.seen.push(x.origin);recovery.phase=n;recovery.plan=null;renderReview();};
  if(phase===0){
   p.append(card('À retenir',x.explanation));
   if(x.t.items){const item=x.t.items[0];p.append(highlighted(item.s,item.index),badge(item.c));}
@@ -394,17 +443,25 @@ function renderReview(){
  }
  p.append(el('p',x.t.prompt));
  const feedback=el('div');feedback.setAttribute('role','status');
- const controls=taskUI(p,x.t,value=>{
+ let submitted='';
+ const controls=taskUI(p,x.t,(value,selectedTile)=>{
   if(value===null){feedback.replaceChildren(card('Réponse attendue','Choisis ou écris ta réponse.'));return;}
+  const signature=JSON.stringify(value);
+  if(signature===submitted){selectedTile?.classList.add('wrong');return;}
+  submitted=signature;
   const result=evaluate(x.t,value);
   if(!result.ok){
+   selectedTile?.classList.add('wrong');
    feedback.replaceChildren(card('À vérifier',result.detail,'wrong'));
    if(phase===2){controls.replaceChildren();feedback.append(button('Reprendre l’explication',()=>nextPhase(0)));}
    return;
   }
-  controls.replaceChildren();feedback.replaceChildren(card('✓ Bien joué !',result.detail,'good'));
+  controls.classList.add('correct-context');
+  for(const input of controls.querySelectorAll('button,input,textarea')){input.disabled=true;if(['Valider','Effacer'].includes(input.textContent))input.hidden=true;}
+  selectedTile?.classList.add('good');
+  feedback.replaceChildren(card('✓ Bien joué !',result.detail,'good'));
   if(phase===2){
-   note(state,x.t,result,true);
+   note(state,['single','tri','hunt'].includes(x.t.kind)?x.t:{...x.t,classes:[]},result,true);
    delete state.pending[problem.key];persist();
   }
   feedback.append(button('Continuer',()=>phase===1?nextPhase(2):advanceReview()));

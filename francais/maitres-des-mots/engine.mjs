@@ -1,4 +1,5 @@
-import {grammar,levels,sentences,sorting,camPairs,oddities,repairs,transformations,labs,serialize} from './bank.mjs';
+import {manipulations} from './manipulations.mjs?v=3';
+import {grammar,levels,sentences,sorting,camPairs,oddities,repairs,transformations,labs,serialize} from './bank.mjs?v=3';
 export const keys=Object.keys(grammar);
 export const title=c=>grammar[c][0];
 export const normalize=s=>s.normalize('NFC').toLowerCase().replace(/[’']/g,'’').trim().replace(/[.!?]+$/,'').trim().replace(/\s+/g,' ').replace(/ +([,;])/g,'$1').replace(/\s+([!?])/g,' $1');
@@ -35,9 +36,9 @@ const roman=['Première phrase','Deuxième phrase'];
 export function chameleon(pair,choices,level){
  const just=level>=5;
  return {id:pair.id,kind:'cam',pair,choices,just,classes:[...new Set(pair.classes)],
-  prompt:'Classe « '+pair.word+' » dans les deux phrases.'+(just?' Puis choisis une manipulation qui confirme le premier classement.':''),
+  prompt:'Observe « '+pair.word+' » dans deux phrases.',
   lines:pair.lines.map((x,i)=>({caption:roman[i],line:x})),
-  manipulations:just?shuffle([pair.test,'Compter les lettres du mot','Changer la couleur du mot']):[]};
+  manipulations:just?shuffle(manipulations[pair.id].options):[]};
 }
 export const odd=entry=>({id:entry.id,kind:'odd',entry,classes:[entry.common,entry.other],
  prompt:'Choisis l’intrus, puis indique la classe des trois autres.'});
@@ -50,11 +51,15 @@ export function repair(entry){
 }
 export const issue=(c,found=null,type='classe',detail='')=>({c,found,type,detail,key:[type,c,found??''].join(':')});
 export function evaluate(t,value){
+ if(t.kind==='single'){
+  const ok=value===t.answer;
+  return verdict(ok,ok?[]:[t.problem(value)],ok?t.explanation:(t.retry??(t.id.endsWith(':manipulation')?'Observe ce qui change dans chaque proposition.':'Compare ta réponse à la phrase et essaie à nouveau.')),t.options.find(x=>x[0]===t.answer)?.[1]??'');
+ }
  if(t.kind==='hunt'){
   const missing=t.expected.filter(i=>!value.includes(i));
   const wrong=value.filter(i=>!t.expected.includes(i));
   const ok=!missing.length&&!wrong.length;
-  const errors=[...wrong.flatMap(i=>t.s.tokens[i]?.c?t.classes.map(c=>issue(c,t.s.tokens[i].c)):[]),...missing.map(i=>issue(t.s.tokens[i].c))];
+  const errors=[...wrong.flatMap(i=>t.s.tokens[i]?.c?(t.classes.length===1?[issue(t.classes[0],t.s.tokens[i].c)]:[issue(null,t.s.tokens[i].c,'sélection')]):[]),...missing.map(i=>issue(t.s.tokens[i].c))];
   const token=t.s.tokens[wrong[0]];
   const hint=token?.c?why(token.c,token.text)+(missing.length?' Il reste '+missing.length+' mot'+(missing.length>1?'s.':'.'):''):'Relis la phrase : il reste '+missing.length+' mot'+(missing.length===1?' à trouver.':'s à trouver.');
   return {...verdict(ok,errors,ok?'Tous les mots attendus sont repérés.':hint,t.expected.map(i=>t.s.tokens[i].text).join(' · ')),wrong,missing};
@@ -67,7 +72,7 @@ export function evaluate(t,value){
    const i=wrong[0];
    return verdict(false,wrong.map(j=>issue(expected[j],value[j]||null)),why(expected[i],words[i]),expected.map(title).join(' · '));
   }
-  if(t.just&&value[2]!==t.pair.test)return verdict(false,[issue(expected[0],null,'manipulation')],'Choisis une transformation de la phrase qui aide à vérifier la classe.',expected.map(title).join(' · ')+' · '+t.pair.test);
+  if(t.just&&value[2]!==manipulations[t.pair.id].answer)return verdict(false,[issue(expected[0],null,'manipulation')],'Choisis une transformation de la phrase qui aide à vérifier la classe.',expected.map(title).join(' · ')+' · '+manipulations[t.pair.id].answer);
   return verdict(true,[],t.kind==='cam'?'Le contexte change la classe du mot. '+t.pair.test:'Classement confirmé.',expected.map(title).join(' · '));
  }
  if(t.kind==='odd'){
@@ -80,7 +85,7 @@ export function evaluate(t,value){
   const target=t.entry.text;
   const variants=[target,...(t.phase===1&&t.entry.alternate?[serialize(t.entry.alternate)]:[])];
   const ok=variants.some(x=>normalize(value)===normalize(x));
-  return verdict(ok,ok?[]:[issue('v',null,'construction')],ok?'La phrase respecte l’ordre demandé.':'Reprends l’ordre des classes et vérifie les accords.',target);
+  return verdict(ok,ok?[]:[issue(null,null,'construction')],ok?'La phrase respecte l’ordre demandé.':'Reprends l’ordre des classes et vérifie les accords.',target);
  }
  if(t.kind==='repair'||t.kind==='transform'){
   const e=t.entry,target=e.correct?e.correct.join(' ')+'.':e.after;
@@ -90,9 +95,10 @@ export function evaluate(t,value){
  return verdict(false,[],'Reprends la consigne.');
 }
 export function answers(t){
+ if(t.kind==='single')return t.answer;
  if(t.kind==='hunt')return t.expected;
  if(t.kind==='tri')return t.items.map(x=>x.c);
- if(t.kind==='cam')return [...t.pair.classes,...(t.just?[t.pair.test]:[])];
+ if(t.kind==='cam')return [...t.pair.classes,...(t.just?[manipulations[t.pair.id].answer]:[])];
  if(t.kind==='odd')return {word:t.entry.items.at(-1).word,common:t.entry.common};
  if(t.kind==='lab')return t.entry.text;
  return t.entry.correct?t.entry.correct.join(' ')+'.':t.entry.after;
@@ -137,19 +143,34 @@ export function session(mode,level,selected){
   const [item]=uniqueItems(candidates('tri',6,[c],{diagnostic:true}),1);
   return [item,...uniqueItems(candidates('chasseur',4,[c]),1,[item.items[0].s.id])];
  }));
+ const coverage=(options,limit,initial=[])=>{
+  const out=[...initial], remaining=new Set(selected.filter(c=>!out.some(t=>t.classes.includes(c))));
+  const signature=t=>t.s?.id??t.items?.[0]?.s.id??t.id;
+  const available=shuffle(options.filter(t=>!out.some(existing=>signature(existing)===signature(t))));
+  while(out.length<limit&&available.length){
+   let best=0, count=-1;
+   for(let i=0;i<available.length;i++){
+    const gain=available[i].classes.filter(c=>remaining.has(c)).length;
+    if(gain>count){best=i;count=gain;}
+   }
+   const [next]=available.splice(best,1);
+   out.push(next);next.classes.forEach(c=>remaining.delete(c));
+   for(let i=available.length-1;i>=0;i--)if(signature(available[i])===signature(next))available.splice(i,1);
+  }
+  return out;
+ };
  if(mode==='ultime'){
   const types=['chasseur','tri','cameleon','intrus','laboratoire','reparateur'];
   const usable=types.map(m=>candidates(m,level,selected,{ultimate:true})).filter(x=>x.length);
-  const output=[], seen=new Set();
-  for(let i=0;i<9&&usable.length;i++){
-   const pick=uniqueItems(usable[i%usable.length].filter(t=>!seen.has(t.id)),1)[0];
-   if(pick){seen.add(pick.id);output.push(pick);}
-  }
-  return shuffle(output);
+  if(!usable.length)return [];
+  const core=usable.flatMap(list=>uniqueItems(list,1));
+  return shuffle(coverage(usable.flat(),9,core));
  }
+ const q=candidates(mode,level,selected);
  if(mode==='laboratoire'&&level>=6){
-  const q=candidates(mode,level,selected);
-  return [0,1,2,3].flatMap(phase=>uniqueItems(q.filter(t=>t.phase===phase),1));
+  const out=[];
+  for(const phase of [0,1,2,3])coverage(q.filter(t=>t.phase===phase),out.length+1,out).slice(-1).forEach(t=>{if(!out.includes(t))out.push(t);});
+  return out;
  }
- return uniqueItems(candidates(mode,level,selected),mode==='reparateur'||mode==='laboratoire'?4:5);
+ return coverage(q,mode==='cameleon'?5:Math.max(selected.length,mode==='reparateur'||mode==='laboratoire'?4:5));
 }

@@ -58,3 +58,29 @@ const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
 save(storage,st);assert.deepEqual(load(storage),st);
 assert.equal(normalize("  L’oiseau  vole ! "), "l’oiseau vole");
 console.log('Banque complète, 36 combinaisons activité/niveau, 9 ultimes ciblés, diagnostic, remédiation et stockage : OK');
+
+import {manipulations} from './manipulations.mjs';
+import {stepsFor} from './stages.mjs';
+assert.equal(Object.keys(manipulations).length,60);
+for(const pair of camPairs){
+ const t=candidates('cameleon',6,[]).find(x=>x.pair.id===pair.id);
+ const sub=stepsFor(t,false);
+ assert.equal(sub.length,3);
+ assert(sub.every(x=>x.kind==='single'&&evaluate(x,answers(x)).ok));
+ const m=manipulations[pair.id];
+ assert(pair.lines.includes(m.line)&&m.options.filter(x=>x===m.answer).length===1);
+ assert.equal(new Set(m.options).size,m.options.length);
+ for(const alt of m.options.filter(x=>x!==m.answer))assert(!evaluate(sub[2],alt).ok);
+}
+const dancer=sentences.find(s=>s.text==='La danseuse répète un pas ici.');
+const adverb=hunt(dancer,['b'],3);
+assert(!evaluate(adverb,[0]).ok);assert(!evaluate(adverb,[3]).ok);
+assert(evaluate(adverb,adverb.expected).ok);
+assert(sentences.some(s=>s.text==='Le cycliste prudent vérifie ses freins.'));
+const labIssue=evaluate(lab(labs[0],0),'Texte hors structure').misses[0];
+assert.equal(labIssue.type,'construction');assert.equal(labIssue.c,null);
+assert(practice(labIssue,2).t);
+const mismatch=issue('d','p');
+const rt=practice(mismatch,2).t;
+assert(rt.choices.includes('d')&&rt.choices.includes('p'));
+console.log('60 manipulations en contexte, sous-étapes, danseuse, freins et diagnostics ciblés : OK');

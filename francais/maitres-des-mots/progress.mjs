@@ -1,4 +1,4 @@
-import {keys,title} from './engine.mjs';
+import {keys,title} from './engine.mjs?v=3';
 export const key='scool:maitres-des-mots:1';
 export const empty=()=>({evidence:{},pending:{},sessions:0,diagnostic:null});
 export function load(storage){
@@ -10,7 +10,7 @@ export function note(state,task,grade,autonomous){
  if(grade.manual)return;
  for(const c of task.classes){
   const entries=state.evidence[c]??={};
-  const item=task.s?.id??task.pair?.id??task.entry?.id??task.id;
+  const item=task.s?.id??task.items?.[0]?.s.id??task.pair?.id??task.entry?.id??task.id;
   const old=entries[item]??{attempts:0,good:0,errors:0,auto:0};
   old.attempts++;
   if(grade.ok){old.good++;if(autonomous)old.auto=1;}
@@ -38,4 +38,4 @@ export function diagnosis(records){
   return [c,{count:rows.length,correct,status:rows.length<2?'Pas encore évalué':correct===rows.length?'Bien reconnu dans ce diagnostic':correct===0?'À travailler':'À consolider'}];
  }));
 }
-export const concern=p=>p.type==='accord'?(p.detail?'Accord · '+p.detail:'Accord · '+title(p.c)):p.type==='construction'?'Construction de phrase':p.type==='manipulation'?'Manipulation · '+title(p.c):p.found&&p.found!==p.c?title(p.c)+' / '+title(p.found):title(p.c);
+export const concern=p=>p.type==='sélection'?'Repérage · '+title(p.found):p.type==='accord'?(p.detail?'Accord · '+p.detail:'Accord · '+title(p.c)):p.type==='construction'?'Construction de phrase':p.type==='manipulation'?'Manipulation · '+title(p.c):p.found&&p.found!==p.c?title(p.c)+' / '+title(p.found):title(p.c);

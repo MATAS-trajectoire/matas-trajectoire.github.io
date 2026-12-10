@@ -1,32 +1,38 @@
 <!doctype html>
 <html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Les maîtres des mots · Validation</title>
-<style>body{font:16px system-ui;margin:16px}iframe{display:block;border:1px solid #859cac;height:850px}#mount{overflow:auto}</style>
+<style>body{font:16px system-ui;margin:16px}iframe{display:block;border:1px solid #859cac;height:900px}#mount{overflow:auto}</style>
 <h1>Validation · Les maîtres des mots</h1><p id="report" role="status">Tests en cours…</p><div id="mount"></div>
 <script type="module">
-import {modes} from './bank.mjs';
-import {candidates,answers,title,keys} from './engine.mjs?v=2';
-import {key} from './progress.mjs';
+import {modes} from './bank.mjs?v=3';
+import {candidates,answers,title,keys} from './engine.mjs?v=3';
+import {key} from './progress.mjs?v=3';
+import {stepsFor} from './stages.mjs?v=3';
 const report=document.querySelector('#report'),mount=document.querySelector('#mount');
 const initial=sessionStorage.getItem(key), passed=[];
 function assert(test,message){if(!test)throw new Error(message);}
-function tasks(level){
- const all=modes.flatMap(([id])=>[
-  ...candidates(id,level,[]),...candidates(id,level,[],{ultimate:true}),
-  ...keys.flatMap(c=>candidates(id,level,[c],{diagnostic:true}))
- ]);
- return new Map(all.map(t=>[t.id,t]));
+const indexed=new Map();
+function index(t){
+ indexed.set(t.id,t);
+ for(const blind of [true,false])for(const step of stepsFor(t,blind))indexed.set(step.id,step);
 }
-let doc,frame,width;
+for(const [id] of modes)for(const c of [[],...keys.map(c=>[c])])
+ for(const level of [3,4,6])for(const mode of [{},{ultimate:true},{diagnostic:true}])
+  for(const t of candidates(id,level,c,mode))index(t);
+let doc,frame,width=360;
+const state=()=>JSON.parse(sessionStorage.getItem(key));
+const size=()=>Object.keys(state()?.pending??{}).length;
+function getButton(text,scope=doc){
+ return [...scope.querySelectorAll('button,a')].find(b=>!b.disabled&&!b.hidden&&(b.textContent===text||b.querySelector('strong')?.textContent===text));
+}
 function click(text,scope=doc){
- const b=[...scope.querySelectorAll('button,a')].find(b=>!b.disabled&&b.textContent===text);
- assert(b,'Commande absente : '+text);b.click();
+ const b=getButton(text,scope);assert(b,'Commande absente : '+text);b.click();
 }
 async function open(query=''){
  frame=document.createElement('iframe');
  frame.title='Aperçu '+width+' px';frame.style.width=width+'px';
  const ready=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
- frame.src='./?validation=1&v=mots2'+query;
+ frame.src='./?validation=1&v=mots3'+query;
  mount.replaceChildren(frame);await ready;doc=frame.contentDocument;
 }
 async function view(label){
@@ -34,89 +40,99 @@ async function view(label){
  assert(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth,'Débordement : '+label);
  await Promise.all([...doc.images].map(img=>img.decode()));
 }
+const exercise=()=>doc.querySelector('.exercise');
+function current(){
+ const t=indexed.get(exercise()?.dataset.task);
+ assert(t,'Question introuvable : '+exercise()?.dataset.task);return t;
+}
 function solve(t){
- const exercise=doc.querySelector('.exercise'), a=answers(t);
+ const area=exercise(),a=answers(t);
+ if(t.kind==='single'||t.kind==='tri'){
+  assert(!getButton('Valider',area),'Une réponse unique exige encore Valider');
+  click(t.kind==='tri'?title(a[0]):t.options.find(x=>x[0]===a)[1],area);
+  return;
+ }
  if(t.kind==='hunt'){
-  for(const i of a)exercise.querySelector('button[data-word="'+i+'"]').click();
- }else if(t.kind==='tri'||t.kind==='cam'){
-  [...exercise.querySelectorAll('.option-row')].forEach((row,i)=>click(i===2&&t.kind==='cam'?a[i]:title(a[i]),row));
- }else if(t.kind==='odd'){
-  const [words,classes]=exercise.querySelectorAll('.option-row');
-  const found=[...words.querySelectorAll('button')].find(x=>x.textContent===a.word||x.textContent.startsWith(a.word+' · '));
-  assert(found,'Intrus absent');found.click();click(title(a.common),classes);
+  for(const i of a)area.querySelector('button[data-word="'+i+'"]').click();
  }else if(t.kind==='lab'){
   if(t.phase===2){
-   const [one,two]=exercise.querySelectorAll('input');
+   const [one,two]=area.querySelectorAll('input');
    const verb=t.entry.tokens.findIndex(x=>x.c==='v');
    one.value=t.entry.tokens[verb].text;two.value=t.entry.tokens.slice(verb+1).find(x=>x.c==='n').text;
-  }else if(t.phase===3)exercise.querySelector('textarea').value=t.entry.text;
-  else {
-   for(const token of t.entry.tokens){
-    const b=[...exercise.querySelectorAll('.tokens button')].find(x=>!x.disabled&&x.textContent===token.text);
-    assert(b,'Tuile absente : '+token.text);b.click();
-   }
-  }
- }else{
-  if(!exercise.querySelector('textarea')){
-   const [words,classes]=exercise.querySelectorAll('.option-row');
-   const i=t.entry.bad.findIndex((x,i)=>x!==t.entry.correct[i]);
-   words.children[i].click();click(title(t.entry.focus),classes);click('Vérifier mon analyse',exercise);
-  }
-  exercise.querySelector('textarea').value=a;
- }
- click('Valider',exercise);
+  }else if(t.phase===3)area.querySelector('textarea').value=t.entry.text;
+  else for(const token of t.entry.tokens)click(token.text,area.querySelector('.tokens'));
+ }else area.querySelector('textarea').value=a;
+ click('Valider',area);
 }
-async function finish(lookup,count,{blind=false,error=false}={}){
- for(let i=0;i<count;i++){
-  await view('question '+(i+1));
-  const task=lookup.get(doc.querySelector('.exercise').dataset.task);
-  assert(task,'Question introuvable');
-  const bad=error&&i===0&&task.kind==='hunt';
-  if(bad){
-   const wrong=[...doc.querySelectorAll('button.word')].find(b=>!task.expected.includes(Number(b.dataset.word)));
-   assert(wrong,'Distracteur absent');wrong.click();click('Valider');
-   assert(doc.querySelector('.bubble.wrong'),'Réponse erronée non signalée');
-   wrong.click();assert(wrong.getAttribute('aria-pressed')==='false','Désélection absente');
+async function finish(expected,blind=false){
+ let turns=0;
+ while(!doc.querySelector('.result-banner')){
+  if(doc.querySelector('h2').textContent==='Deux phrases, deux classes'){
+   assert(!blind,'Synthèse en mode aveugle');
+   assert(doc.querySelectorAll('.class-badge').length===2,'Synthèse incomplète');
+   click(getButton('Mot suivant')?'Mot suivant':'Voir mon bilan');continue;
   }
-  solve(task);
+  const t=current();assert(++turns<=expected*3,'Boucle de progression');
+  const counter=doc.querySelector('.counter').textContent;
+  if(t.id.startsWith('cam-'))assert(doc.querySelectorAll('.exercise .sentence').length===1&&counter.includes('Étape'),'Caméléon non séquencé');
+  await view('question '+turns);solve(t);
   if(blind){
-   assert(!doc.querySelector('details,.good,.wrong'),'Aide ou correction avant le bilan');
+   assert(!doc.querySelector('details,.good,.wrong'),'Aide ou correction prématurée');
    assert(doc.body.textContent.includes('Réponse enregistrée.'),'Confirmation absente');
-  }else assert(doc.body.textContent.includes(task.kind==='lab'&&task.phase===3?'Autocorrection guidée':'Bien joué !'),'Résultat inattendu: '+task.id);
-  await view('feedback');
-  click(i===count-1?'Voir mon bilan':'Continuer');
+  }else assert(doc.body.textContent.includes(t.kind==='lab'&&t.phase===3?'Autocorrection guidée':'Bien joué !'),'Réponse refusée : '+t.id);
+  await view('retour');click(getButton('Voir mon bilan')?'Voir mon bilan':'Continuer');
  }
  await view('bilan');
 }
 try{
  sessionStorage.removeItem(key);
- const lookup=tasks(6);
+ await open('&activite=chasseur&niveau=3&fixture=danseuse');
+ click('C’est parti !');
+ assert(exercise().querySelector('.word-line').textContent.includes('danseuse'),'Phrase du signalement absente');
+ click('La',exercise());click('Valider',exercise());
+ assert(exercise().querySelector('.word.wrong').textContent==='La','Feedback absent');
+ const prior=JSON.stringify(state());
+ click('Valider',exercise());
+ assert(JSON.stringify(state())===prior,'Tentative identique enregistrée deux fois');
+ click('Quitter l’activité');
+ assert(doc.querySelector('dialog').open,'Confirmation absente après erreur');
+ click('Continuer à jouer');
+ click('La',exercise());assert(getButton('La',exercise()).getAttribute('aria-pressed')==='false','Désélection absente');
+ click('un',exercise());click('Valider',exercise());click('un',exercise());click('ici',exercise());click('Valider',exercise());
+ assert(exercise().querySelector('.word-line').textContent.includes('danseuse'),'Phrase supprimée à la réussite');
+ assert(exercise().querySelector('.word.good').textContent==='ici','Réussite non marquée dans la phrase');
+ click('Voir mon bilan');assert(doc.body.textContent.includes('2 erreurs corrigées'),'Compteur au bilan incorrect');
+
  for(const [i,w] of [360,390,430,768,1024,1440].entries()){
-  width=w;
-  await open();await view('accueil');
-  await open('&activite='+modes[i][0]+'&niveau=6');await view('sélection');
-  click('Commencer');
-  await finish(lookup,i>=4?4:5,{error:i===0});
+  width=w;await open();await view('accueil');
+  await open('&activite='+modes[i][0]);await view('préparation');
+  doc.querySelectorAll('.level-card')[5].click();
+  assert(doc.querySelectorAll('.level-card')[5].getAttribute('aria-pressed')==='true','Niveau non modifié');
+  const pick=doc.querySelector('.select-class');
+  pick.click();assert(doc.querySelector('.select-class').getAttribute('aria-pressed')==='true','Classe non sélectionnée');
+  click('Toutes les classes du niveau');
+  click('C’est parti !');await finish(i>=4?4:5);
   assert(doc.body.textContent.includes('Mission accomplie !'),'Bilan absent');
   passed.push(width+' px ✓');report.textContent=passed.join(' · ');
  }
- width=390;await open();await view('rechargement');
- const saved=JSON.parse(sessionStorage.getItem(key));
- assert(saved.sessions===6&&Object.keys(saved.pending).length,'Progrès perdus au rechargement');
+
+ width=390;await open('&activite=tri&niveau=3');click('C’est parti !');
+ const q=current(), wrong=[...exercise().querySelectorAll('.option')].find(b=>b.textContent!==title(answers(q)[0]));
+ wrong.click();assert(wrong.classList.contains('wrong'),'Erreur de tri non corrigée au clic');
+ const saved=JSON.stringify(state());
+ click('Quitter l’activité');click('Quitter');
+ assert(doc.querySelector('h2').textContent==='Choisis ton activité','Impossible de quitter après une erreur');
+ await open();assert(JSON.stringify(state())===saved,'Progrès perdus ou réussite ajoutée');
  click('Ma revanche');assert(doc.querySelector('h2').textContent==='Je comprends','Explication de revanche absente');
+ click('Continuer');const n=size();solve(current());
+ assert(size()===n,'Difficulté levée à l’entraînement');
+ click('Continuer');solve(current());assert(size()===n-1,'Difficulté conservée après vérification autonome');
  click('Continuer');
- let t=lookup.get(doc.querySelector('.exercise').dataset.task);
- assert(t,'Entraînement ciblé absent');solve(t);
- assert(Object.keys(JSON.parse(sessionStorage.getItem(key)).pending).length,'Difficulté levée trop tôt');
- click('Continuer');t=lookup.get(doc.querySelector('.exercise').dataset.task);
- assert(t,'Vérification autonome absente');solve(t);
- assert(Object.keys(JSON.parse(sessionStorage.getItem(key)).pending).length<Object.keys(saved.pending).length,'Vérification non enregistrée');
- click('Continuer');
- await open();click('Diagnostic facultatif');await finish(lookup,18,{blind:true});
+ await open();click('Diagnostic');await finish(18,true);
  assert(doc.querySelector('h2').textContent==='Ton profil','Profil absent');
- await open();click('Mode ultime');click('Mode ultime général');await finish(lookup,9,{blind:true});
+ await open();click('Mode ultime');click('Mode ultime général');await finish(9,true);
  assert(doc.body.textContent.includes('9 / 9'),'Bilan ultime incohérent');
- report.textContent=passed.join(' · ')+' · Diagnostic ✓ · Ma revanche ✓ · Mode ultime ✓';
+ report.textContent=passed.join(' · ')+' · Deux erreurs puis réussite ✓ · Quitter et conserver ✓ · Diagnostic ✓ · Ma revanche ✓ · Mode ultime ✓';
 }catch(error){report.textContent=passed.join(' · ')+' Échec : '+error.message;}
 finally{if(initial===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,initial);}
 </script></html>
