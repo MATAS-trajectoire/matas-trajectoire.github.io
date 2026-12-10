@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Club mystère V2 · Validation responsive</title>
+<style>body{font:16px system-ui;margin:16px}iframe{display:block;border:1px solid #859cac;height:850px}#frame{overflow:auto}</style>
+<h1>Validation responsive · Club mystère V2</h1>
+<p id="report" role="status">Tests en cours…</p><div id="frame"></div>
+<script type="module">
+import {cases,task} from './content.mjs';
+
+const report=document.querySelector('#report'), mount=document.querySelector('#frame');
+const storageKey='scool:club-mystere-v2:1';
+const initial=sessionStorage.getItem(storageKey);
+const restore=()=>initial===null?sessionStorage.removeItem(storageKey):sessionStorage.setItem(storageKey,initial);
+const widths=[360,390,430,768,1024,1440], results=[];
+function require(condition,message){if(!condition)throw new Error(message);}
+try{
+ for(const width of widths){
+  const frame=document.createElement('iframe');
+  frame.title='Prototype '+width+' px';
+  frame.style.width=width+'px';
+  const loaded=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
+  frame.src='../club-mystere-v2.html?v=refonte1&validation=1';
+  mount.replaceChildren(frame);await loaded;
+  const doc=frame.contentDocument, win=frame.contentWindow;
+  const view=label=>{
+   require(win.innerWidth===width,'Largeur inattendue');
+   require(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth,'Débordement à '+label);
+   require(doc.querySelector('h2'), 'Écran incomplet : '+label);
+  };
+  const click=label=>{
+   const b=[...doc.querySelectorAll('button')].find(node=>node.textContent===label);
+   require(b&&!b.disabled,'Commande indisponible : '+label);
+   b.click();
+  };
+  const enter=value=>{
+   const form=doc.querySelector('form'), input=form.querySelector('input,textarea');
+   input.focus();
+   input.value=value;
+   form.requestSubmit();
+  };
+  async function pictures(){
+   const images=[...doc.images];
+   require(images.length,'Illustration absente');
+   await Promise.all(images.map(img=>img.decode()));
+  }
+  view('accueil');await pictures();
+  click('Commencer la mission');
+  const c=cases[JSON.parse(sessionStorage.getItem(storageKey)).last];
+  for(let i=0;i<5;i++){
+   view('étape '+(i+1));await pictures();
+   const expected=task(c,i).model;
+   if(i===0||i===3)click(expected);
+   else if(i===1){
+    for(const token of [...expected.slice(0,-1).split(' '),'?']) {
+     const tile=[...doc.querySelectorAll('.tile')].find(b=>b.textContent===token&&!b.disabled);
+     require(tile,'Mot absent : '+token);
+     tile.click();
+    }
+    click('Valider');
+   }else enter(expected);
+   view('validation '+(i+1));
+   require(![...doc.querySelectorAll('button')].some(b=>b.textContent==='Valider'),'Valider reste visible');
+   click(i===4?'Voir mon bilan':'Continuer');
+  }
+  view('bilan');await pictures();
+  require(doc.body.textContent.includes('MISSION COMPLETE!'),'Bilan absent');
+  click('Mode ultime');
+  const ultimate=cases[JSON.parse(sessionStorage.getItem(storageKey)).last];
+  for(let i=0;i<5;i++){
+   view('ultime '+(i+1));await pictures();
+   require(!doc.querySelector('details,.tile'),'Une aide est visible dans le Mode ultime');
+   const expected=task(ultimate,i).model;
+   if(i===3)click(expected);else enter(expected);
+   require(doc.body.textContent.includes('Réponse enregistrée.'),'Confirmation absente');
+   require(!doc.querySelector('.good,.wrong'),'Correction affichée avant le bilan');
+   view('validation ultime '+(i+1));
+   click(i===4?'Voir mon bilan':'Continuer');
+  }
+  view('bilan ultime');await pictures();
+  require(doc.body.textContent.includes('5 / 5'),'Score incohérent');
+  results.push(width+' px ✓');
+  report.textContent=results.join(' · ');
+ }
+}catch(error){report.textContent=results.join(' · ')+' Échec : '+error.message;}
+finally{restore();}
+</script></html>
