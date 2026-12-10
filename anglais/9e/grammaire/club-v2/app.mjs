@@ -158,13 +158,15 @@ function render(){
  const {c,i,mode}=run;
  const ultimate=mode==='ultimate';
  const t=task(c,i,run.chosen??c.target);
+ const prompt=ultimate&&i===0?'Complète au présent simple.':t.prompt;
+ const sentence=i===0?(ultimate?c.person.name+' ___ '+t.club.object+'. ('+t.club.base+')':c.person.name+' '+t.club.habit+'.'):'';
  const p=shell(titles[i],ultimate?'MODE ULTIME':'');
  progress(p,5,i);
  p.append(portraits(c,i===4?run.chosen:null));
  if(i===3)p.append(bubble('Les indices de l’accueil',reply(c,false)+' '+reply(c,true)));
  if(i===4&&!ultimate)p.append(el('p','Il te reste une dernière mission : explique ton choix en anglais.'));
- p.append(el('p',ultimate&&i===0?'Complète au présent simple.':t.prompt,'prompt'));
- if(i===0)p.append(el('p',ultimate?c.person.name+' ___ '+t.club.object+'. ('+t.club.base+')':c.person.name+' '+t.club.habit+'.','sentence'));
+ p.append(el('p',prompt,'prompt'));
+ if(sentence)p.append(el('p',sentence,'sentence'));
  if(i===1&&!ultimate)p.append(el('p','Touche les mots dans le bon ordre.'));
  const controls=el('div'),feedback=el('div','','feedback');
  feedback.setAttribute('role','status');p.append(controls,feedback);
@@ -186,7 +188,7 @@ function render(){
   }
   run.locked=true;
   if(i===3)run.chosen=c.clubs.find(club=>club.label===value);
-  run.records.push({t,value,result});
+  run.records.push({t,value,result,instruction:[prompt,sentence].filter(Boolean).join(' ')});
   controls.replaceChildren();
   if(aids)aids.hidden=true;
   if(ultimate)feedback.replaceChildren(bubble('','Réponse enregistrée.'));
@@ -251,8 +253,8 @@ function summary(){
    const list=records.filter(r=>r.result.ok===ok);
    if(!list.length)continue;
    p.append(el('h3',ok?'Ce que tu as réussi':'Ce que tu peux améliorer'));
-   for(const {t,value,result} of list){
-    const card=bubble(ok?titles[t.i]:labels[result.code]??'Réponse à préciser',t.prompt);
+   for(const {t,value,result,instruction} of list){
+    const card=bubble(ok?titles[t.i]:labels[result.code]??'Réponse à préciser',instruction);
     card.append(ok?bubble('Ta réponse',value,'good'):answerCard('Ta réponse',value,'wrong',t.model));
     if(!ok){
      if(result.parts.length)card.append(el('p',result.parts.join(' ')));

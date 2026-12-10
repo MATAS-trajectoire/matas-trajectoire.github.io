@@ -19,7 +19,7 @@ try{
   frame.title='Prototype '+width+' px';
   frame.style.width=width+'px';
   const loaded=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
-  frame.src='../club-mystere-v2.html?v=refonte1&validation=1';
+  frame.src='../club-mystere-v2.html?v=refonte2&validation=1';
   mount.replaceChildren(frame);await loaded;
   const doc=frame.contentDocument, win=frame.contentWindow;
   const view=label=>{
