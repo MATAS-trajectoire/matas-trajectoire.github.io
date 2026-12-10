@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Look &amp; Describe · Validation responsive</title>
+<style>body{font:16px system-ui;margin:16px}iframe{display:block;border:1px solid #859cac;height:850px}#mount{overflow:auto}</style>
+<h1>Validation · What are they doing?</h1><p id="report" role="status">Tests en cours…</p><div id="mount"></div>
+<script type="module">
+import {scenes,question} from './data.mjs';
+import {assess} from './check.mjs';
+import {key} from './state.mjs';
+const report=document.querySelector('#report'),mount=document.querySelector('#mount');
+const initial=sessionStorage.getItem(key), results=[];
+function assert(value,message){if(!value)throw new Error(message);}
+sessionStorage.removeItem(key);
+try{
+ for(const width of [360,390,430,768,1024,1440]){
+  const frame=document.createElement('iframe');
+  frame.title='Activité '+width+' px';
+  frame.style.width=width+'px';
+  const ready=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
+  frame.src='../what-are-they-doing.html?v=look1&validation=1';
+  mount.replaceChildren(frame);await ready;
+  const doc=frame.contentDocument;
+  const choose=(text,selector='button')=>{
+   const b=[...doc.querySelectorAll(selector)].find(x=>x.textContent===text&&!x.disabled);
+   assert(b,'Commande absente : '+text);b.click();
+  };
+  const field=(value,aux)=>{
+   const form=doc.querySelector('form');
+   const input=form.querySelector('input,textarea');
+   input.focus();input.value=value;
+   if(aux)form.querySelector('select').value=aux;
+   form.requestSubmit();
+  };
+  const view=async label=>{
+   assert(frame.contentWindow.innerWidth===width,'Largeur inattendue');
+   assert(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth,'Débordement : '+label);
+   await Promise.all([...doc.images].map(image=>image.decode()));
+  };
+  const state=()=>JSON.parse(sessionStorage.getItem(key));
+  const current=()=>scenes.find(scene=>scene.id===state().last);
+  const currentQuestion=(scene,ultimate,i)=>{
+   const prompt=doc.querySelector('h3[lang=en]').textContent;
+   const names=[...doc.querySelectorAll('.focal strong')].map(node=>node.textContent);
+   return question(scene,names.map(name=>scene.actors.find(a=>a.person.name===name)),ultimate?3:Math.floor(i/3)+1,
+      prompt==='What are you doing?'?'voice':'write');
+  };
+  await view('accueil');
+  const reviewButton=[...doc.querySelectorAll('button')].find(x=>x.textContent==='Ma revanche');
+  if(!state()?.pending.auxiliary)assert(reviewButton.disabled,'Revanche ouverte sans erreur');
+  let lastTraining;
+  for(const ultimate of [false,true]){
+   choose(ultimate?'Mode ultime':'Commencer l’activité');
+   const scene=current();
+   if(!ultimate)lastTraining=scene;
+   else assert(scene!==lastTraining,'Même scène pour l’ultime');
+   for(let i=0;i<9;i++){
+    await view('question '+(i+1));
+    const q=currentQuestion(scene,ultimate,i);
+    if(i===0&&!ultimate){
+     choose('Agrandir la scène');
+     assert(doc.querySelector('dialog').open,'Zoom fermé');
+     await view('zoom');choose('Fermer');
+     if(width===390){
+      const wrong=[...doc.querySelectorAll('button.option')].find(b=>assess(q,b.textContent).code==='auxiliary');
+      assert(wrong,'Distracteur auxiliaire absent');wrong.click();
+      assert(state().pending.auxiliary,'Erreur non enregistrée');
+     }
+    }
+    if(ultimate||i>=6)field(ultimate&&width===390&&i===2?q.answer.replace(' is ',' are '):q.answer);
+    else if(i<3)choose(q.answer,'button.option');
+    else if(i===3)field(q.action.ing+' '+q.action.object,q.aux);
+    else if(i===4){
+     for(const token of q.answer.slice(0,-1).split(' '))choose(token,'button.tile');
+     choose('Valider');
+    }else field(q.action.ing);
+    if(ultimate){
+     assert(!doc.querySelector('details,.tile,.good,.wrong'),'Aide ou correction immédiate');
+     assert(doc.body.textContent.includes('Réponse enregistrée.'),'Confirmation absente');
+    }else assert(doc.body.textContent.includes('Well done!'),'Réponse correcte refusée');
+    await view('validation '+(i+1));
+    choose(i===8?'Voir mon bilan':'Continuer');
+   }
+   await view('bilan');
+   assert(doc.body.textContent.includes(ultimate&&width===390?'8 / 9':'9 / 9'),'Score incohérent');
+  }
+  if(width===390){
+   choose('Prendre ma revanche');await view('comprendre');
+   choose('Continuer');
+   const reviewTask=()=>{
+    const names=[...doc.querySelectorAll('.focal strong')].map(n=>n.textContent);
+    const scene=scenes.find(s=>doc.querySelector('.scene img').src.endsWith('/'+s.id+'.webp'));
+    return question(scene,names.map(name=>scene.actors.find(a=>a.person.name===name)),3,'write');
+   };
+   choose(reviewTask().answer,'button.option');
+   assert(state().pending.auxiliary,'Difficulté effacée en phase accompagnée');
+   choose('Continuer');await view('vérification autonome');
+   const wrong=reviewTask().answer.replace(' is ',' are ');
+   field(wrong);assert(state().pending.auxiliary,'Difficulté perdue après échec');
+   choose('Continuer');assert(doc.body.textContent.includes('Je comprends'),'Retour à l’explication absent');
+   choose('Continuer');choose(reviewTask().answer,'button.option');choose('Continuer');
+   field(reviewTask().answer);
+   assert(!state().pending.auxiliary,'La vérification autonome n’a pas effacé la difficulté');
+   choose('Continuer');assert(doc.body.textContent.includes('Revanche réussie !'),'Bilan de revanche absent');
+  }
+  results.push(width+' px ✓');report.textContent=results.join(' · ');
+ }
+}catch(error){report.textContent=results.join(' · ')+' Échec : '+error.message;}
+finally{if(initial===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,initial);}
+</script></html>
