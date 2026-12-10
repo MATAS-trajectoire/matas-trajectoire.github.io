@@ -1,0 +1,203 @@
+export const motto='Parce que progresser, c’est cool !';
+export const grammar={
+ n:['Nom','#24558e','Essaie d’ajouter un déterminant à un nom commun.','photo → une photo'],
+ d:['Déterminant','#08736e','Change le nombre du groupe nominal et observe le mot qui accompagne le nom.','ce jeu → ces jeux'],
+ a:['Adjectif','#71459a','Change le genre ou le nombre du nom et observe l’accord.','un sac noir → des valises noires'],
+ v:['Verbe','#a74337','Essaie de changer le temps ou la personne. Un infinitif peut entrer après « va ».','Elle joue → Elle jouait · Elle va jouer'],
+ p:['Pronom','#82560e','Cherche qui ou quoi le mot désigne ou reprend.','Maya arrive → Elle arrive'],
+ b:['Adverbe','#316a37','Essaie de déplacer ou de retirer le mot. Il peut préciser un verbe, un adjectif ou un autre adverbe.','Sam avance lentement → Sam avance'],
+ r:['Préposition','#155461','Observe le complément introduit. Essaie de remplacer le mot par une autre préposition adaptée à la situation.','sous la table → sur la table'],
+ c:['Conjonction','#91335f','Repère les éléments reliés. Une conjonction peut coordonner deux éléments ou introduire une subordonnée.','Il joue et il chante. · Je sors quand il fait beau.'],
+ i:['Interjection','#515c69','Essaie de la dire seule. Elle peut exprimer une réaction ou servir à appeler.','Ouf ! · Hé !']
+};
+export const levels=[
+ ['Les fondations','ndv'],['On enrichit','ndvap'],['On précise','ndvapbr'],['On complète','ndvapbrci'],
+ ['On approfondit','ndvapbrci'],['On applique','ndvapbrci']
+];
+export const modes=[
+ ['chasseur','Le chasseur de mots','Repère les mots de la même classe.'],
+ ['tri','Le centre de tri','Classe les mots dans leur phrase.'],
+ ['cameleon','Le caméléon grammatical','Observe comment un mot change de classe.'],
+ ['intrus','L’intrus','Repère le mot qui change de famille.'],
+ ['laboratoire','Le laboratoire des phrases','Construis une phrase et vérifie ses accords.'],
+ ['reparateur','Le réparateur de phrases','Repère et répare les accords.']
+];
+const tok=(text,c)=>({text,c});
+const split=(line)=>line.split('|').map(part=>{
+ const [text,c]=part.split('~');
+ if(c)return tok(text,c);
+ return tok(text,null);
+});
+export const serialize=tokens=>tokens.map(t=>t.text).join(' ').replace(/ ([.,])/g,'$1').replace(/([’']) /g,'$1');
+const roots=[
+ ['Le','joueur','rapide','attrape','un','ballon','rattrape','lance','pose'],
+ ['La','gardienne','attentive','arrête','un','tir','observe','tente','évite'],
+ ['Le','cycliste','prudent','vérifie','un','frein','examine','teste','règle'],
+ ['La','musicienne','concentrée','répète','un','morceau','écoute','enregistre','joue'],
+ ['Le','guitariste','souriant','accorde','une','guitare','prend','range','essaie'],
+ ['La','photographe','curieuse','cadre','un','portrait','prépare','imprime','montre'],
+ ['Le','dessinateur','patient','trace','un','cercle','dessine','efface','reproduit'],
+ ['La','chercheuse','attentive','observe','un','cristal','examine','mesure','déplace'],
+ ['Le','technicien','précis','teste','un','capteur','vérifie','branche','remplace'],
+ ['La','skateuse','prudente','ajuste','un','casque','inspecte','enfile','attache'],
+ ['Le','batteur','énergique','suit','un','rythme','change','reproduit','marque'],
+ ['La','voyageuse','organisée','prépare','un','sac','ferme','porte','ouvre'],
+ ['Le','jardinier','patient','plante','un','arbre','arrose','observe','déplace'],
+ ['La','scientifique','curieuse','allume','une','lampe','branche','vérifie','débranche'],
+ ['Le','cuisinier','attentif','lit','une','recette','prépare','modifie','suit'],
+ ['La','lectrice','passionnée','ouvre','un','roman','feuillette','emprunte','lit'],
+ ['Le','pilote','calme','consulte','une','carte','déplie','vérifie','range'],
+ ['La','grimpeuse','prudente','inspecte','une','corde','attache','déroule','range'],
+ ['Le','nageur','motivé','enfile','un','bonnet','ajuste','essuie','range'],
+ ['La','danseuse','motivée','répète','un','pas','montre','essaie','invente'],
+ ['Le','bricoleur','habile','fixe','une','étagère','monte','mesure','démonte'],
+ ['La','couturière','habile','coupe','un','tissu','plie','mesure','choisit'],
+ ['Le','bibliothécaire','attentif','range','un','livre','répare','recouvre','étiquette'],
+ ['La','blogueuse','curieuse','rédige','un','article','relit','corrige','publie'],
+ ['Le','mécanicien','méthodique','démonte','un','moteur','inspecte','nettoie','remonte']
+];
+
+// Each row is a hand-paired, compatible subject, object and verb set.
+const frames=[
+ x=>[x.det,x.n,x.v,x.od,x.o],
+ x=>[x.det,x.n,x.a,x.v,x.od,x.o],
+ x=>[x.det,x.n,x.v,x.od,x.o,tok('ici','b')],
+ x=>[x.p,x.v,x.od,x.o,tok('aujourd’hui','b')],
+ x=>[x.det,x.n,x.v2,x.od,x.o,tok('dans','r'),tok('la','d'),tok('salle','n')],
+ x=>[tok('Tiens','i'),tok('!'),x.det,x.n,x.v2,x.od,x.o],
+ x=>[x.det,x.n,x.a,x.v3,x.od,x.o,tok('et','c'),x.p2,tok(/^[aeiouéèê]/i.test(x.v4.text)?'l’':x.gender,'p'),x.v4],
+ x=>[x.det,x.n,x.v3,tok('vite','b'),x.od,x.o],
+ x=>[x.p,x.v4,x.od,x.o,tok('avant','r'),tok('la','d'),tok('pause','n')],
+ x=>[tok('Ouf','i'),tok('!'),x.det,x.n,x.v4,x.od,x.o,tok('sans','r'),tok('bruit','n')]
+];
+const rows=roots.map(([det,n,a,v,od,o,v2,v3,v4])=>({
+ det:tok(det,'d'),n:tok(n,'n'),a:tok(a,'a'),v:tok(v,'v'),v2:tok(v2,'v'),v3:tok(v3,'v'),v4:tok(v4,'v'),od:tok(od,'d'),o:tok(o,'n'),
+ p:tok(det==='Le'?'Il':'Elle','p'),p2:tok(det==='Le'?'il':'elle','p'),gender:od==='un'?'le':'la'
+}));
+const annotated=[
+ 'Le~d|petit~a|chat~n|noir~a|observe~v|attentivement~b|les~d|oiseaux~n|du~r|jardin~n|.',
+ 'À~r|Genève~n|,|Zoé~n|a~v|pris~v|des~d|photos~n|.',
+ 'Hier~b|,|je~p|l’~p|ai~v|vu~v|près de~r|la~d|gare~n|.',
+ 'Mon~d|porte-clés~n|est~v|tombé~v|sur~r|le~d|quai~n|.',
+ 'Nora~n|va~v|jouer~v|quand~c|elle~p|aura~v|fini~v|.',
+ 'L’~d|équipe~n|s’~p|entraîne~v|souvent~b|au~r|stade~n|.',
+ 'Il~p|parle~v|aux~r|élèves~n|de~r|sa~d|classe~n|.',
+ 'Hélas~i|!|Le~d|train~n|ne~b|part~v|pas~b|.'
+].map(split);
+// du/au/aux are multi-class units in a one-tile interface, so they are neutral here.
+for(const line of annotated)for(const t of line)if(['du','au','aux'].includes(t.text)){t.c=null;t.fused=true;}
+export const sentences=[...rows.flatMap(row=>frames.map(f=>f(row).concat(tok('.')))),...annotated].map((tokens,i)=>({id:'phrase-'+i,tokens,text:serialize(tokens)}));
+export const sorting=sentences.flatMap(s=>s.tokens.flatMap((t,i)=>t.c?[{id:s.id+'-'+i,s,index:i,c:t.c}]:[]));
+// All examples in the contrast bank are written in context.
+const contrasts=[
+ ['porte','vn','Je * mon sac. / Ferme la *.','Elle * un casque. / La * est ouverte.','Il * un carton. / La * grince.','Je porte → je portais'],
+ ['marche','vn','Elle * vite. / Attention à la * !','Sam * dans le parc. / Il monte une *.','Il * en silence. / La * est haute.','Elle marche → elle marchait'],
+ ['livre','vn','Elle * un colis. / Je lis un *.','Noah * un meuble. / Le * est neuf.','Il * des repas. / Ce * est drôle.','Elle livre → elle livrait'],
+ ['coupe','vn','Elle * le papier. / La * est sur la table.','Il * une ficelle. / Cette * est en métal.','On * les légumes. / La * contient des fruits.','Elle coupe → elle coupait'],
+ ['guide','vn','Leo * le groupe. / Ce * connaît la région.','Elle * ses amis. / Le * arrive.','Il * la visite. / Le * répond.','Leo guide → Leo guidait'],
+ ['note','vn','Maya * un détail. / Une * suffit.','Il * une adresse. / Cette * est lisible.','Elle * la date. / La * est sur le bureau.','Maya note → Maya notait'],
+ ['trace','vn','Elle * une ligne. / Cette * est récente.','Il * un cercle. / La * mène à la porte.','Maya * un trait. / Une * reste sur le mur.','Elle trace → elle traçait'],
+ ['réserve','vn','Il * une place. / La * contient des outils.','Elle * un billet. / La * est fermée.','Zoé * une table. / Cette * est pleine.','Il réserve → il réservait'],
+ ['vide','va','Mila * son sac. / Son sac est *.','Il * la boîte. / Le carton est *.','Elle * un tiroir. / Le frigo est *.','Mila vide → Mila vidait'],
+ ['ferme','va','Nora * la fenêtre. / Le sol est *.','Eli * son carnet. / La pâte reste *.','Elle * la porte. / Il garde un ton *.','Nora ferme → Nora fermait'],
+ ['court','va','Il * au stade. / Ce pantalon est *.','Leo * vite. / Le trajet est *.','Noah * dans le pré. / Le film est *.','Il court → il courait'],
+ ['dur','ba','Il travaille *. / Le sol est *.','Elle frappe *. / Le pain est *.','Il s’entraîne *. / Le banc est *.','Il travaille dur → il travaille intensément'],
+ ['fort','ba','Elle parle *. / Le courant est *.','Il frappe *. / Le bruit est *.','Sam chante *. / Le vent est *.','Elle parle fort → elle parle bruyamment'],
+ ['juste','ba','Elle chante *. / Le résultat est *.','Il calcule *. / Son jugement est *.','Elle vise *. / Ce calcul est *.','Elle chante juste → elle chante avec justesse'],
+ ['bas','ba','Elle parle *. / Le plafond est *.','Ils volent *. / Le niveau est *.','Il chante *. / Le prix est *.','Elle parle bas → elle parle doucement'],
+ ['le','dp','* chien aboie. / Je * regarde.','* film commence. / Tu * regardes.','* banc est libre. / Nous * déplaçons.','Le chien → ce chien'],
+ ['la','dp','* porte est ouverte. / Je * ferme.','* lampe éclaire. / Il * répare.','* caméra est neuve. / Elle * teste.','La porte → cette porte'],
+ ['les','dp','* joueurs arrivent. / Tu * connais.','* voisins discutent. / On * écoute.','* livres sont lourds. / Je * porte.','Les joueurs → ces joueurs'],
+ ['en','rp','Elle voyage * train. / Elle * parle.','Il part * avion. / Il * revient.','Elle écrit * français. / Elle * apprend beaucoup.','En train → par le train'],
+ ['bien','bn','Sam joue *. / Le * et le mal.','Elle explique *. / Il défend le * commun.','Il chante *. / Ce * est précieux.','Sam joue bien → Sam joue correctement']
+];
+export const camPairs=contrasts.flatMap(([word,classes,...tail],i)=>tail.slice(0,3).map((line,j)=>({
+ id:'cam-'+i+'-'+j,word,classes:[...classes],lines:line.split(' / ').map(s=>s.replace('*',word)),test:tail[3]
+})));
+const lists={
+ n:'piste,casque,concert,train,orage,planète,montagne,tablette,fenêtre,signal',
+ d:'un,une,ces,mes,tes,nos,vos,leur,chaque,plusieurs',
+ a:'timide,fragile,solide,immense,utile,moderne,calme,curieux,prudent,minuscule',
+ v:'dormir,écouter,étudier,choisir,construire,lire,courir,observer,écrire,partir',
+ p:'je,tu,il,elle,nous,vous,ils,elles,moi,toi',
+ b:'lentement,rapidement,souvent,ensuite,demain,ailleurs,doucement,vraiment,ici,toujours',
+ r:'avec,sous,sur,vers,chez,sans,dans,depuis,entre,contre',
+ c:'et,ou,mais,car,ni,lorsque,puisque,quoique,tandis que,alors que',
+ i:'aïe !,ouf !,hélas !,zut !,hé !,bah !,oups !,bof !,chut !,oh !'
+};
+const pools=Object.fromEntries(Object.entries(lists).map(([c,s])=>[c,s.split(',')]));
+const context={
+ d:['___ chat','___ amie','___ jeux','___ affaires','___ affaires','___ affaires','___ affaires','___ équipe','___ idée','___ projets'],
+ a:['un élève ___','un écran ___','un mur ___','un hall ___','un outil ___','un lieu ___','une voix ___','un garçon ___','un cycliste ___','un détail ___'],
+ p:['___ pars','___ pars','___ part','___ part','___ partons','___ partez','___ partent','___ partent','avec ___','avec ___'],
+ r:['___ Maya','___ la table','___ la table','___ le parc','___ Maya','___ sac','___ la salle','___ lundi','___ les murs','___ le mur'],
+ c:['Il avance ___ il observe.','Tu lis ___ tu écris.','Il veut jouer ___ il pleut.','Je rentre ___ il pleut.','Ni Leo ___ Ava ne parle.','Je sors ___ le soleil revient.','Je rentre ___ il pleut.','Il vient ___ le trajet soit long.','Il lit ___ elle joue.','Il lit ___ elle joue.']
+};
+const card=(c,i)=>({c,word:pools[c][i],line:context[c]?.[i]?.replace('___',pools[c][i])??pools[c][i]});
+export const oddities=Object.keys(pools).flatMap((common,j)=>Array.from({length:7},(_,k)=>{
+ const other=Object.keys(pools).filter(c=>c!==common)[(j+k)%8];
+ return {id:'intrus-'+j+'-'+k,common,other,items:[card(common,k),card(common,(k+1)%10),card(common,(k+2)%10),card(other,(j+k)%10)]};
+}));
+const repairRows=[
+ ['chien','chiens','petit','petits','aboie','aboient'],['oiseau','oiseaux','noir','noirs','chante','chantent'],
+ ['joueur','joueurs','rapide','rapides','avance','avancent'],['élève','élèves','attentif','attentifs','écoute','écoutent'],
+ ['spectateur','spectateurs','curieux','curieux','attend','attendent'],['musicien','musiciens','motivé','motivés','répète','répètent'],
+ ['chat','chats','gris','gris','dort','dorment'],['cycliste','cyclistes','prudent','prudents','freine','freinent'],
+ ['voyageur','voyageurs','pressé','pressés','marche','marchent'],['ami','amis','joyeux','joyeux','rit','rient'],
+ ['nageur','nageurs','calme','calmes','plonge','plongent'],['skateur','skateurs','habile','habiles','saute','sautent'],
+ ['garçon','garçons','discret','discrets','lit','lisent'],['coureur','coureurs','agile','agiles','court','courent'],
+ ['acteur','acteurs','souriant','souriants','joue','jouent'],['technicien','techniciens','patient','patients','travaille','travaillent'],
+ ['chien','chiens','nerveux','nerveux','grogne','grognent'],['cavalier','cavaliers','prudent','prudents','avance','avancent'],
+ ['scientifique','scientifiques','concentré','concentrés','note','notent'],['chanteur','chanteurs','serein','sereins','respire','respirent']
+];
+export const repairs=repairRows.flatMap(([n,np,a,ap,v,vp],i)=>{
+ const correct=['Les',np,ap,vp], alone=['Un',n,a,v];
+ return [
+  {bad:['Les',n,ap,vp],correct,focus:'n',rule:'Le déterminant « les » indique le pluriel du nom.'},
+  {bad:ap===a?['Un',n,a,vp]:['Les',np,a,vp],correct:ap===a?alone:correct,focus:ap===a?'v':'a',rule:ap===a?'Le verbe s’accorde avec le sujet singulier.':'L’adjectif prend le nombre du nom qu’il précise.'},
+  {bad:['Les',np,ap,v],correct,focus:'v',rule:'Le verbe s’accorde en nombre avec le sujet.'},
+  {bad:alone,correct,focus:'d',transform:true,rule:'Au pluriel, adapte le déterminant, le nom, l’adjectif si nécessaire et le verbe.'}
+ ].map((r,k)=>({...r,id:'repare-'+i+'-'+k}));
+});
+const gender=[
+ ['Un joueur motivé avance.','Une joueuse motivée avance.'],
+ ['Un chanteur patient répète.','Une chanteuse patiente répète.'],
+ ['Un technicien appliqué répare la lampe.','Une technicienne appliquée répare la lampe.']
+];
+export const transformations=[
+ ...gender.map(([before,after],i)=>({id:'genre-'+i,before,after,focus:'a',instruction:'Transforme au féminin.',rule:'Le déterminant, le nom et l’adjectif s’adaptent au féminin.'})),
+ ...[['Maya observe le ciel.','Maya observait le ciel.'],['Nous jouons à la console.','Nous jouions à la console.'],['Il finit son projet.','Il finissait son projet.']].map(([before,after],i)=>({id:'temps-'+i,before,after,focus:'v',instruction:'Transforme à l’imparfait.',rule:'Le verbe change de forme pour exprimer le temps demandé.'}))
+];
+
+// Six kernels combined with nine compatible enrichments, each written in three contexts.
+const kernels=[
+ frames[0],frames[1],x=>[x.p,x.v,x.od,x.o],frames[7],frames[2],
+ x=>[x.p,x.v,tok('vite','b'),x.od,x.o]
+];
+const enrichments=[
+ (t,x)=>t,
+ t=>[...t,tok('dans','r'),tok('la','d'),tok('salle','n')],
+ t=>[...t,tok('sans','r'),tok('bruit','n')],
+ t=>[...t,tok('avec','r'),tok('son','d'),tok('jeune','a'),tok('collègue','n')],
+ (t,x)=>[...t,tok('et','c'),x.p2,tok('continue','v')],
+ t=>prepend(t,[tok('Aujourd’hui','b'),tok(',')]),
+ t=>prepend(t,[tok('Ce','d'),tok('matin','n'),tok(',')]),
+ t=>prepend(t,[tok('Après','r'),tok('le','d'),tok('cours','n'),tok(',')]),
+ t=>prepend(t,[tok('Tiens','i'),tok('!')])
+];
+function prepend(tokens,head){
+ return [...head,...(head.at(-1).text==='!'?tokens:[tok(tokens[0].text.toLowerCase(),tokens[0].c),...tokens.slice(1)])];
+}
+const labContexts=[0,2,6,7,8,9,11,12,14,15,16,17,18,20,21,22,23,24];
+export const labs=kernels.flatMap((kernel,i)=>enrichments.flatMap((enrich,j)=>
+ [0,1,2].map(k=>{
+  const row=rows[labContexts[(i*3+j*5+k)%labContexts.length]], tokens=enrich(kernel(row),row);
+  return {id:'labo-'+i+'-'+j+'-'+k,tokens,classes:tokens.map(t=>t.c).filter(Boolean),text:serialize(tokens)+'.',
+   alternate:tokens.includes(row.v)?tokens.map(t=>t===row.v?row.v2:t):null};
+ })
+));
+
+export const counts={
+ phrases:sentences.length,classements:sorting.length,caméléons:camPairs.length,
+ intrus:oddities.length,constructions:labs.length,réparations:repairs.length+transformations.length
+};

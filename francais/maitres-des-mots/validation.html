@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Les maîtres des mots · Validation</title>
+<style>body{font:16px system-ui;margin:16px}iframe{display:block;border:1px solid #859cac;height:850px}#mount{overflow:auto}</style>
+<h1>Validation · Les maîtres des mots</h1><p id="report" role="status">Tests en cours…</p><div id="mount"></div>
+<script type="module">
+import {modes} from './bank.mjs';
+import {candidates,answers,title,keys} from './engine.mjs';
+import {key} from './progress.mjs';
+const report=document.querySelector('#report'),mount=document.querySelector('#mount');
+const initial=sessionStorage.getItem(key), passed=[];
+function assert(test,message){if(!test)throw new Error(message);}
+function tasks(level){
+ const all=modes.flatMap(([id])=>[
+  ...candidates(id,level,[]),...candidates(id,level,[],{ultimate:true}),
+  ...keys.flatMap(c=>candidates(id,level,[c],{diagnostic:true}))
+ ]);
+ return new Map(all.map(t=>[t.id,t]));
+}
+let doc,frame,width;
+function click(text,scope=doc){
+ const b=[...scope.querySelectorAll('button,a')].find(b=>!b.disabled&&b.textContent===text);
+ assert(b,'Commande absente : '+text);b.click();
+}
+async function open(query=''){
+ frame=document.createElement('iframe');
+ frame.title='Aperçu '+width+' px';frame.style.width=width+'px';
+ const ready=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
+ frame.src='./?validation=1&v=mots1'+query;
+ mount.replaceChildren(frame);await ready;doc=frame.contentDocument;
+}
+async function view(label){
+ assert(frame.contentWindow.innerWidth===width,'Largeur inattendue');
+ assert(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth,'Débordement : '+label);
+ await Promise.all([...doc.images].map(img=>img.decode()));
+}
+function solve(t){
+ const exercise=doc.querySelector('.exercise'), a=answers(t);
+ if(t.kind==='hunt'){
+  for(const i of a)exercise.querySelector('button[data-word="'+i+'"]').click();
+ }else if(t.kind==='tri'||t.kind==='cam'){
+  [...exercise.querySelectorAll('.option-row')].forEach((row,i)=>click(i===2&&t.kind==='cam'?a[i]:title(a[i]),row));
+ }else if(t.kind==='odd'){
+  const [words,classes]=exercise.querySelectorAll('.option-row');
+  const found=[...words.querySelectorAll('button')].find(x=>x.textContent===a.word||x.textContent.startsWith(a.word+' · '));
+  assert(found,'Intrus absent');found.click();click(title(a.common),classes);
+ }else if(t.kind==='lab'){
+  if(t.phase===2){
+   const [one,two]=exercise.querySelectorAll('input');
+   const verb=t.entry.tokens.findIndex(x=>x.c==='v');
+   one.value=t.entry.tokens[verb].text;two.value=t.entry.tokens.slice(verb+1).find(x=>x.c==='n').text;
+  }else if(t.phase===3)exercise.querySelector('textarea').value=t.entry.text;
+  else {
+   for(const token of t.entry.tokens){
+    const b=[...exercise.querySelectorAll('.tokens button')].find(x=>!x.disabled&&x.textContent===token.text);
+    assert(b,'Tuile absente : '+token.text);b.click();
+   }
+  }
+ }else{
+  if(!exercise.querySelector('textarea')){
+   const [words,classes]=exercise.querySelectorAll('.option-row');
+   const i=t.entry.bad.findIndex((x,i)=>x!==t.entry.correct[i]);
+   words.children[i].click();click(title(t.entry.focus),classes);click('Vérifier mon analyse',exercise);
+  }
+  exercise.querySelector('textarea').value=a;
+ }
+ click('Valider',exercise);
+}
+async function finish(lookup,count,{blind=false,error=false}={}){
+ for(let i=0;i<count;i++){
+  await view('question '+(i+1));
+  const task=lookup.get(doc.querySelector('.exercise').dataset.task);
+  assert(task,'Question introuvable');
+  const bad=error&&i===0&&task.kind==='hunt';
+  if(bad){
+   const wrong=[...doc.querySelectorAll('button.word')].find(b=>!task.expected.includes(Number(b.dataset.word)));
+   assert(wrong,'Distracteur absent');wrong.click();click('Valider');
+   assert(doc.querySelector('.bubble.wrong'),'Réponse erronée non signalée');
+   wrong.click();assert(wrong.getAttribute('aria-pressed')==='false','Désélection absente');
+  }
+  solve(task);
+  if(blind){
+   assert(!doc.querySelector('details,.good,.wrong'),'Aide ou correction avant le bilan');
+   assert(doc.body.textContent.includes('Réponse enregistrée.'),'Confirmation absente');
+  }else assert(doc.body.textContent.includes(task.kind==='lab'&&task.phase===3?'Autocorrection guidée':'Bien joué !'),'Résultat inattendu: '+task.id);
+  await view('feedback');
+  click(i===count-1?'Voir mon bilan':'Continuer');
+ }
+ await view('bilan');
+}
+try{
+ sessionStorage.removeItem(key);
+ const lookup=tasks(6);
+ for(const [i,w] of [360,390,430,768,1024,1440].entries()){
+  width=w;
+  await open();await view('accueil');
+  await open('&activite='+modes[i][0]+'&niveau=6');await view('sélection');
+  click('Commencer');
+  await finish(lookup,i>=4?4:5,{error:i===0});
+  assert(doc.body.textContent.includes('Mission accomplie !'),'Bilan absent');
+  passed.push(width+' px ✓');report.textContent=passed.join(' · ');
+ }
+ width=390;await open();await view('rechargement');
+ const saved=JSON.parse(sessionStorage.getItem(key));
+ assert(saved.sessions===6&&Object.keys(saved.pending).length,'Progrès perdus au rechargement');
+ click('Ma revanche');assert(doc.querySelector('h2').textContent==='Je comprends','Explication de revanche absente');
+ click('Continuer');
+ let t=lookup.get(doc.querySelector('.exercise').dataset.task);
+ assert(t,'Entraînement ciblé absent');solve(t);
+ assert(Object.keys(JSON.parse(sessionStorage.getItem(key)).pending).length,'Difficulté levée trop tôt');
+ click('Continuer');t=lookup.get(doc.querySelector('.exercise').dataset.task);
+ assert(t,'Vérification autonome absente');solve(t);
+ assert(Object.keys(JSON.parse(sessionStorage.getItem(key)).pending).length<Object.keys(saved.pending).length,'Vérification non enregistrée');
+ click('Continuer');
+ await open();click('Diagnostic facultatif');await finish(lookup,18,{blind:true});
+ assert(doc.querySelector('h2').textContent==='Ton profil','Profil absent');
+ await open();click('Mode ultime');click('Mode ultime général');await finish(lookup,9,{blind:true});
+ assert(doc.body.textContent.includes('9 / 9'),'Bilan ultime incohérent');
+ report.textContent=passed.join(' · ')+' · Diagnostic ✓ · Ma revanche ✓ · Mode ultime ✓';
+}catch(error){report.textContent=passed.join(' · ')+' Échec : '+error.message;}
+finally{if(initial===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,initial);}
+</script></html>
