@@ -1,0 +1,16 @@
+.step-count{font-size:.85rem;margin:4px 0}
+.clue-bar{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.clue-toggle{color:#064e4b;border-color:#79b6b2;background:#e5f5f3;text-decoration:none}
+.clues{width:min(94vw,610px);max-height:85vh;overflow:auto;padding:16px;color:var(--night);border:1px solid #839eaa;border-radius:14px}
+.clues::backdrop{background:#142c46ad}
+.clues li{margin:10px 0;padding:8px;background:#edf5f6;border-radius:6px}
+.clues ol{padding-left:24px}.clues p[hidden]{display:none}
+.witness{border-left:4px solid #087e79;background:#edf6f5}
+.document{border-left:4px solid #8b6b24;background:#f9f4e4}
+.evidence-art{display:block;width:min(100%,460px);max-height:155px;object-fit:cover;border-radius:9px;margin:8px 0}
+.room{flex-wrap:wrap}
+.room small{flex-basis:100%;font-weight:500}
+.room img{width:86px;height:59px}
+@media(min-width:768px){.room img{width:100%;height:auto;aspect-ratio:4/3}}
+textarea{min-height:80px}button{min-height:44px}
+.case-object{display:block;width:min(120px,40vw);max-height:92px;object-fit:contain;margin:8px 0;border-radius:7px}

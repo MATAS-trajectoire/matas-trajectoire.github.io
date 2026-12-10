@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brevet disparu V2 · Validation</title>
+<style>body{font:16px system-ui;margin:16px}iframe{display:block;border:1px solid #859cac;height:850px}#mount{overflow:auto}</style>
+<h1>Validation · Le brevet disparu V2</h1><p id="report" role="status">Tests en cours…</p><div id="mount"></div>
+<script type="module">
+import {places,scenarios,steps} from './scenarios.mjs';
+import {practice} from './review.mjs';
+const report=document.querySelector('#report'),mount=document.querySelector('#mount');
+const key='scool:brevet-v2:1', initial=sessionStorage.getItem(key), results=[];
+function assert(value,message){if(!value)throw new Error(message);}
+try{
+ for(const [trial,width] of [360,390,430,768,1024,1440].entries()){
+  const normal=trial%4, ultimate=(trial+1)%4;
+  sessionStorage.setItem(key,JSON.stringify({pending:{},deck:[ultimate,normal],last:null,training:null,completed:0,ultimate:0}));
+  const frame=document.createElement('iframe');
+  frame.title='Enquête '+width+' px';frame.style.width=width+'px';
+  const loaded=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
+  frame.src='../brevet-disparu-v2.html?v=brevet1&validation=1';
+  mount.replaceChildren(frame);await loaded;
+  const doc=frame.contentDocument, state=()=>JSON.parse(sessionStorage.getItem(key));
+  function click(text,{selector='button',prefix=false}={}){
+   const b=[...doc.querySelectorAll(selector)].find(b=>!b.disabled&&(prefix?b.textContent.startsWith(text):b.textContent===text));
+   assert(b,'Bouton absent : '+text);b.click();
+  }
+  async function view(label){
+   assert(frame.contentWindow.innerWidth===width,'Largeur inattendue');
+   assert(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth,'Débordement : '+label);
+   await Promise.all([...doc.images].map(image=>image.decode()));
+  }
+  function submit(value){
+   const form=doc.querySelector('form');
+   if(value!==undefined)form.querySelector('textarea').value=value;
+   form.requestSubmit();
+  }
+  await view('accueil');
+  for(const mode of [false,true]){
+   click(mode?'Mode ultime':'Ouvrir l’enquête');
+   const s=scenarios[mode?ultimate:normal];
+   assert(state().last===(mode?ultimate:normal),'Variante incohérente');
+   const path=steps(s), count=()=>doc.querySelector('.clues ol').children.length;
+   for(let i=0;i<6;i++){
+    await view('étape '+(i+1));
+    assert(count()===i,'Indice manquant, futur ou dossier non réinitialisé');
+    click('Mes indices ('+i+')');
+    assert(doc.querySelector('.clues').open,'Panneau fermé');
+    await view('panneau indices');click('Fermer');
+    if(mode)assert(!doc.querySelector('details,.tile'),'Aide visible en ultime');
+    const active=doc.querySelector('textarea');
+    if(active){
+     active.value='Ma réponse en cours';
+     click('Mes indices ('+i+')');click('Fermer');
+     assert(active.value==='Ma réponse en cours','Réponse effacée par Mes indices');
+     active.value='';
+    }
+    if(i===4)click(places[mode&&width===390?s.excluded:s.target].label,{selector:'.room',prefix:true});
+    else if(!mode&&i===0){
+     if(width===390){click(path[i].base);assert(state().pending.past,'Erreur irrégulière absente');}
+     click(path[i].past);
+    }else if(!mode&&(i===1||i===2)){
+     const words=path[i].model.match(/[^\s?!.,]+|[?!.,]/g);
+     for(const token of words)click(token,{selector:'.tile'});
+     click('Valider');
+    }else if(i===5){
+     submit(steps(s,mode&&width===390?s.excluded:s.target)[i].model);
+    }else submit(path[i].model);
+    if(mode){
+     assert(doc.body.textContent.includes('Réponse enregistrée.'),'Confirmation absente');
+     assert(!doc.querySelector('.good,.wrong,.case-object[src*="victoire"]'),'Correction prématurée');
+     assert(doc.querySelector('.clues li:last-child').textContent===(path[i].neutral??'The report is ready.'),'Indice ultime divulgué');
+    }else assert(doc.body.textContent.includes('Well done!'),'Réponse correcte refusée');
+    await view('réponse enregistrée');
+    click(i===5?'Voir mon bilan':'Continuer');
+   }
+   await view('bilan');
+   if(mode)assert(doc.body.textContent.includes(width===390?'5 / 6':'6 / 6'),'Score incohérent');
+   else assert(doc.body.textContent.includes('CASE CLOSED!'),'Écran de réussite absent');
+  }
+  if(width===390){
+   click('Prendre ma revanche');
+   for(const [code,issue] of Object.entries(state().pending)){
+    const check=phase=>practice(code,issue.index,0,phase,issue.stage);
+    await view('explication');click('Continuer');
+    const selector=code==='meaning'?'.room':'.option';
+    click(check(1).t.model,{selector,prefix:code==='meaning'});
+    assert(state().pending[code],'Difficulté effacée avant la vérification');
+    click('Continuer');await view('vérification autonome');
+    if(code==='meaning')click(check(2).t.model,{selector,prefix:true});
+    else submit(check(2).t.model);
+    assert(!state().pending[code],'Difficulté conservée après la vérification réussie');
+    click('Continuer');
+   }
+   assert(doc.body.textContent.includes('Revanche réussie !'),'Bilan de revanche absent');
+  }
+  results.push(width+' px ✓');report.textContent=results.join(' · ');
+ }
+}catch(error){report.textContent=results.join(' · ')+' Échec : '+error.message;}
+finally{if(initial===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,initial);}
+</script></html>
