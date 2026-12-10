@@ -1,6 +1,6 @@
 # Le brevet disparu V2 · The Missing Patent
 
-Cette Mystery Mission de 9e repose sur quatre enquêtes et douze témoins. Les verbes *find, see, get, have, give, take, do* et *put down* ont été choisis à partir de l’Active wordlist d’*English in Mind 9e*, unité 7, pages imprimées 70–71. Pour l’intrigue, quelques mots concrets s’ajoutent à la liste, comme *folder*, *bell* et *cupboard*.
+Cette Mystery Mission de 9e repose sur quatre enquêtes et douze témoins. Les verbes *see, get, have, give, take, do* et *put down* ont été choisis à partir de l’Active wordlist d’*English in Mind 9e*, unité 7, pages imprimées 70–71. Pour l’intrigue, quelques mots s’ajoutent à la liste, comme *folder*, *bell* et *cupboard*. *Find → found*, déjà utilisé dans le prototype, sert à lancer le premier dossier.
 
 ## Chronologies et résolution
 
@@ -31,7 +31,7 @@ Pour réutiliser **Mes indices**, créer une instance de `cluePanel` par enquêt
 
 `node test.mjs` vérifie les quatre variantes, les douze témoins, les vingt-quatre étapes, les liens entre les dialogues et le lieu attendu, les contractions, les synonymes explicitement couverts, et les exercices de revanche. Les treize WebP ont été décodés localement et totalisent environ 723 Kio.
 
-`validation.html` exécute l’enquête et le Mode ultime de bout en bout à 360, 390, 430, 768, 1024 et 1440 px. Il couvre le chargement des images, le débordement, la consultation des indices, la conservation du texte, les scores et la revanche sur deux difficultés à 390 px. Le test isole son stockage dans la session. Les tests ne changent pas les données de l’activité officielle.
+`validation.html` exécute l’enquête et le Mode ultime de bout en bout à 360, 390, 430, 768, 1024 et 1440 px. Il couvre le chargement des images, le débordement, la consultation des indices, la conservation du texte, les scores et la revanche sur trois difficultés à 390 px. Le test isole son stockage dans la session. Les tests ne changent pas les données de l’activité officielle.
 
 ## Limites
 

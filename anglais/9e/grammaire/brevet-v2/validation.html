@@ -16,7 +16,7 @@ try{
   const frame=document.createElement('iframe');
   frame.title='Enquête '+width+' px';frame.style.width=width+'px';
   const loaded=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
-  frame.src='../brevet-disparu-v2.html?v=brevet1&validation=1';
+  frame.src='../brevet-disparu-v2.html?v=brevet2&validation=1';
   mount.replaceChildren(frame);await loaded;
   const doc=frame.contentDocument, state=()=>JSON.parse(sessionStorage.getItem(key));
   function click(text,{selector='button',prefix=false}={}){
@@ -63,6 +63,8 @@ try{
      click('Valider');
     }else if(i===5){
      submit(steps(s,mode&&width===390?s.excluded:s.target)[i].model);
+    }else if(mode&&width===390&&i===3){
+     submit(path[i].model.replace(' did you ',' you did '));
     }else submit(path[i].model);
     if(mode){
      assert(doc.body.textContent.includes('Réponse enregistrée.'),'Confirmation absente');
@@ -73,7 +75,7 @@ try{
     click(i===5?'Voir mon bilan':'Continuer');
    }
    await view('bilan');
-   if(mode)assert(doc.body.textContent.includes(width===390?'5 / 6':'6 / 6'),'Score incohérent');
+   if(mode)assert(doc.body.textContent.includes(width===390?'4 / 6':'6 / 6'),'Score incohérent');
    else assert(doc.body.textContent.includes('CASE CLOSED!'),'Écran de réussite absent');
   }
   if(width===390){

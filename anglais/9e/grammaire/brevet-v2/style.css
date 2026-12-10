@@ -14,3 +14,4 @@
 @media(min-width:768px){.room img{width:100%;height:auto;aspect-ratio:4/3}}
 textarea{min-height:80px}button{min-height:44px}
 .case-object{display:block;width:min(120px,40vw);max-height:92px;object-fit:contain;margin:8px 0;border-radius:7px}
+.victory .hero{aspect-ratio:4/3;max-height:420px;object-position:center 72%}
