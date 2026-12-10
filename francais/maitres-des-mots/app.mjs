@@ -1,5 +1,5 @@
 import {motto,grammar,levels,modes,counts,serialize} from './bank.mjs';
-import {keys,title,normalize,shuffle,classHelp,issue,evaluate,session,candidates} from './engine.mjs';
+import {keys,title,normalize,shuffle,classHelp,issue,evaluate,session,candidates} from './engine.mjs?v=2';
 import {load,save,note,summary,diagnosis,concern} from './progress.mjs';
 import {practice} from './review.mjs';
 

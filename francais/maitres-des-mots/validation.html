@@ -5,7 +5,7 @@
 <h1>Validation · Les maîtres des mots</h1><p id="report" role="status">Tests en cours…</p><div id="mount"></div>
 <script type="module">
 import {modes} from './bank.mjs';
-import {candidates,answers,title,keys} from './engine.mjs';
+import {candidates,answers,title,keys} from './engine.mjs?v=2';
 import {key} from './progress.mjs';
 const report=document.querySelector('#report'),mount=document.querySelector('#mount');
 const initial=sessionStorage.getItem(key), passed=[];
@@ -26,7 +26,7 @@ async function open(query=''){
  frame=document.createElement('iframe');
  frame.title='Aperçu '+width+' px';frame.style.width=width+'px';
  const ready=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
- frame.src='./?validation=1&v=mots1'+query;
+ frame.src='./?validation=1&v=mots2'+query;
  mount.replaceChildren(frame);await ready;doc=frame.contentDocument;
 }
 async function view(label){

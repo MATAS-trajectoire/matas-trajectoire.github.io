@@ -25,7 +25,7 @@ export function why(c,word){
 const verdict=(ok,misses=[],detail='',text='')=>({ok,misses,detail,text});
 export function hunt(s,classes,level){
  const expected=s.tokens.flatMap((t,i)=>classes.includes(t.c)?[i]:[]);
- return {id:s.id+':'+classes.join(''),kind:'hunt',s,classes,prompt:'Sélectionne '+classes.map(c=>'tous les '+(c==='n'?'noms':title(c).toLowerCase()+'s')).join(' et ')+' dans la phrase.',count:level===1?expected.length:null,expected};
+ return {id:s.id+':'+classes.join(''),kind:'hunt',s,classes,prompt:'Sélectionne '+classes.map(c=>(['r','c','i'].includes(c)?'toutes les ':'tous les ')+title(c).toLowerCase()+'s').join(' et ')+' dans la phrase.',count:level===1?expected.length:null,expected};
 }
 export function classify(items,choices){
  return {kind:'tri',id:items.map(x=>x.id).join('+'),items,classes:[...new Set(items.map(x=>x.c))],choices,
@@ -73,7 +73,7 @@ export function evaluate(t,value){
  if(t.kind==='odd'){
   const {entry:e}=t;
   const ok=value.word===e.items.find(x=>x.c===e.other).word&&value.common===e.common;
-  return verdict(ok,ok?[]:[issue(e.common,value.common||null,'intrus',e.other)],ok?'Trois mots de la classe « '+title(e.common).toLowerCase()+' » et un '+title(e.other).toLowerCase()+'.':'Compare la classe du mot choisi à celle des trois autres.',e.items.find(x=>x.c===e.other).word+' · classe commune : '+title(e.common));
+  return verdict(ok,ok?[]:[issue(e.common,value.common||null,'intrus',e.other)],ok?'Trois mots de la classe « '+title(e.common).toLowerCase()+' » et une occurrence de la classe « '+title(e.other).toLowerCase()+' ».':'Compare la classe du mot choisi à celle des trois autres.',e.items.find(x=>x.c===e.other).word+' · classe commune : '+title(e.common));
  }
  if(t.kind==='lab'){
   if(t.phase===3)return {...verdict(null,[],'Relis ta phrase avec les trois vérifications. Le bilan garde cette production hors score automatique.',t.entry.text),manual:true};
