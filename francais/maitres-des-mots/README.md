@@ -59,3 +59,27 @@ La banque utilise volontairement des cadres contrôlés et certaines structures 
 Fichiers de cette révision : `app.mjs`, `bank.mjs`, `engine.mjs`, `index.html`, `progress.mjs`, `review.mjs`, `style.css`, `test.mjs`, `validation.html`, `README.md`, et les ajouts `manipulations.mjs`, `stages.mjs`, `ui.mjs` et `images/victoire.webp`. La clé de progression et les six illustrations précédentes sont reprises.
 
 La validation Chrome parcourt les six activités et leurs nouveaux écrans aux largeurs 360, 390, 430, 768, 1024 et 1440 px. Elle vérifie aussi le scénario de la danseuse, l’abandon après erreur, le rechargement, une revanche jusqu’à sa vérification autonome, le diagnostic et le Mode ultime. Les résultats sont affichés par le test. Les essais d’interaction physique sur Android et au lecteur d’écran restent à faire.
+
+## Deuxième série de correctifs
+
+- Le parcours progressif et le Mode ultime déterminent leurs classes à partir du niveau. L’entraînement libre conserve ses filtres.
+- Deux essais par consigne corrigée automatiquement en entraînement. Dans un exercice en plusieurs écrans, chaque consigne a son propre compteur et le bilan compte une seule question. La réussite au premier essai sans aide, la réussite au deuxième essai et l’échec sont distincts. Les productions libres restent en autocorrection guidée. Le Mode ultime et le diagnostic gardent une seule validation et leur retour différé.
+- Le suivi conserve la clé de stockage existante. Les anciennes données restent lisibles. Les nouveaux indicateurs de maîtrise reposent sur les premiers essais autonomes. Les erreurs du premier essai alimentent Ma revanche même si l’élève se corrige.
+- Les mots assemblés peuvent être retirés individuellement, même quand deux occurrences s’écrivent pareil. Le chasseur permet aussi d’annuler la dernière sélection ou d’effacer l’ensemble.
+- Le réparateur utilise un champ court pour 60 exercices à un mot et conserve une réécriture pour les 26 autres tâches, dont les transformations de temps. Les accents et accords restent évalués.
+
+| Activité | Banque parcourue | Changements de contenu |
+| --- | ---: | ---: |
+| Chasseur de mots | 259 phrases | 33 phrases reformulées, une ajoutée |
+| Centre de tri | 1 710 occurrences dérivées du même corpus | 180 exemples dans une phrase reformulée, quatre ajoutés |
+| Caméléon grammatical | 60 paires et leurs manipulations | 0 |
+| L’intrus | 63 anciennes séries | 32 nouvelles séries vérifiées, 32 disponibles |
+| Laboratoire des phrases | 162 constructions | 83 reformulées, dont celle du bonnet |
+| Réparateur de phrases | 86 exercices | 60 passent à la saisie d’un seul mot |
+
+La révision du Centre de tri se fait sur les phrases source et leurs annotations. Les occurrences d’une même phrase ne constituent pas des relectures indépendantes.
+
+### Vérification
+
+- `node test.mjs` couvre les banques, les combinaisons niveau et activité, les réponses de réparation, la progression historique, Ma revanche et le diagnostic.
+- `validation.html` rejoue les interactions dans Chromium aux largeurs 360, 390, 430, 768, 1024 et 1440 px. Il utilise un stockage de session isolé.

@@ -1,6 +1,6 @@
-import {grammar} from './bank.mjs?v=3';
-import {manipulations,contextualClass} from './manipulations.mjs?v=3';
-import {title,issue} from './engine.mjs?v=3';
+import {grammar} from './bank.mjs?v=4';
+import {manipulations,contextualClass} from './manipulations.mjs?v=4';
+import {title,issue} from './engine.mjs?v=4';
 
 const selection=(data,options,answer,explanation,problem)=>({
  ...data,kind:'single',options,answer,explanation,problem
@@ -25,20 +25,10 @@ export function stepsFor(t,blind){
  if(t.kind==='odd'){
   const e=t.entry, found=e.items.find(x=>x.c===e.other);
   return [
-   selection({id:t.id+':intrus',classes:[],prompt:'Quel mot est l’intrus ?'},
-    e.items.map(x=>[x.word,x.word===x.line?x.word:x.word+' · '+x.line]),found.word,'« '+found.word+' » appartient à la classe « '+title(found.c).toLowerCase()+' ». Les trois autres appartiennent à une même classe.',()=>issue(e.common,null,'intrus',e.other)),
+   selection({id:t.id+':intrus',classes:[],optionWords:e.items.map(x=>x.word),optionLines:e.items.map(x=>x.line),prompt:'Quel mot est l’intrus ?'},
+    e.items.map((x,i)=>[i,x.word===x.line?x.word:x.word+' · '+x.line]),e.items.indexOf(found),'« '+found.word+' » appartient à la classe « '+title(found.c).toLowerCase()+' ». Les trois autres appartiennent à une même classe.',()=>issue(e.common,null,'intrus',e.other)),
    selection({id:t.id+':classe',classes:[e.common],prompt:'Quelle est la classe des trois autres mots ?',line:e.items.filter(x=>x!==found).map(x=>x.line).join(' · ')},
     classOptions(Object.keys(grammar)),e.common,'Ces trois mots appartiennent à la classe « '+title(e.common).toLowerCase()+' ».',choice=>issue(e.common,choice))
-  ];
- }
- if(t.kind==='repair'&&!t.entry.transform&&!blind){
-  const e=t.entry,i=e.bad.findIndex((x,j)=>x!==e.correct[j]), line=e.bad.join(' ')+'.';
-  return [
-   selection({id:t.id+':observe',classes:[],line,prompt:'Quel mot dois-tu corriger ?'},
-    e.bad.map((word,j)=>[j,word]),i,'Tu as repéré le mot à modifier.',()=>issue(e.focus,null,'accord','repérage')),
-   selection({id:t.id+':classe',classes:[e.focus],line,word:e.bad[i],prompt:'À quelle classe appartient « '+e.bad[i]+' » ?'},
-    classOptions(Object.keys(grammar)),e.focus,'Le mot « '+e.bad[i]+' » est de la classe « '+title(e.focus).toLowerCase()+' ».',choice=>issue(e.focus,choice)),
-   {...t,id:t.id+':réécris',classes:[],guided:true,prompt:'Réécris la phrase entière en corrigeant l’accord.'}
   ];
  }
  return [t];

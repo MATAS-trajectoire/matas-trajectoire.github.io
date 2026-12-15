@@ -1,5 +1,5 @@
-import {manipulations} from './manipulations.mjs?v=3';
-import {grammar,levels,sentences,sorting,camPairs,oddities,repairs,transformations,labs,serialize} from './bank.mjs?v=3';
+import {manipulations} from './manipulations.mjs?v=4';
+import {grammar,levels,sentences,sorting,camPairs,oddities,repairs,transformations,labs,serialize} from './bank.mjs?v=4';
 export const keys=Object.keys(grammar);
 export const title=c=>grammar[c][0];
 export const normalize=s=>s.normalize('NFC').toLowerCase().replace(/[’']/g,'’').trim().replace(/[.!?]+$/,'').trim().replace(/\s+/g,' ').replace(/ +([,;])/g,'$1').replace(/\s+([!?])/g,' $1');
@@ -47,13 +47,15 @@ export function lab(entry,phase){
   prompt:['Assemble une phrase dans l’ordre indiqué.','Choisis les mots qui conviennent et assemble la phrase.','Complète les emplacements proposés.','Rédige une phrase selon le modèle de classes, puis relis-la.'][phase]};
 }
 export function repair(entry){
- return {id:entry.id,kind:entry.before?'transform':'repair',entry,classes:[entry.focus],prompt:entry.before?entry.instruction:entry.transform?'Transforme cette phrase au pluriel.':'Repère le mot à corriger et indique sa classe.'};
+ const changes=entry.before===undefined&&entry.bad.length===entry.correct.length?entry.correct.filter((word,i)=>word!==entry.bad[i]):[];
+ const wordAnswer=!entry.transform&&changes.length===1?changes[0]:null;
+ return {id:entry.id,kind:entry.before?'transform':'repair',entry:{...entry,wordAnswer},classes:[entry.focus],prompt:entry.before?entry.instruction:entry.transform?'Transforme cette phrase au pluriel.':wordAnswer?'Corrige le mot incorrect. Écris uniquement le mot corrigé.':'Réécris la phrase en corrigeant les accords.'};
 }
 export const issue=(c,found=null,type='classe',detail='')=>({c,found,type,detail,key:[type,c,found??''].join(':')});
 export function evaluate(t,value){
  if(t.kind==='single'){
   const ok=value===t.answer;
-  return verdict(ok,ok?[]:[t.problem(value)],ok?t.explanation:(t.retry??(t.id.endsWith(':manipulation')?'Observe ce qui change dans chaque proposition.':'Compare ta réponse à la phrase et essaie à nouveau.')),t.options.find(x=>x[0]===t.answer)?.[1]??'');
+  return {...verdict(ok,ok?[]:[t.problem(value)],ok?t.explanation:(t.retry??(t.id.endsWith(':manipulation')?'Observe ce qui change dans chaque proposition.':'Compare ta réponse à la phrase et essaie à nouveau.')),t.options.find(x=>x[0]===t.answer)?.[1]??''),explanation:t.explanation};
  }
  if(t.kind==='hunt'){
   const missing=t.expected.filter(i=>!value.includes(i));
@@ -70,7 +72,7 @@ export function evaluate(t,value){
   const wrong=expected.flatMap((c,i)=>value[i]===c?[]:[i]);
   if(wrong.length){
    const i=wrong[0];
-   return verdict(false,wrong.map(j=>issue(expected[j],value[j]||null)),why(expected[i],words[i]),expected.map(title).join(' · '));
+   return verdict(false,wrong.map(j=>issue(expected[j],value[j]||null)),'Observe les mots voisins. Essaie de changer le temps ou de remplacer le mot.',expected.map(title).join(' · '));
   }
   if(t.just&&value[2]!==manipulations[t.pair.id].answer)return verdict(false,[issue(expected[0],null,'manipulation')],'Choisis une transformation de la phrase qui aide à vérifier la classe.',expected.map(title).join(' · ')+' · '+manipulations[t.pair.id].answer);
   return verdict(true,[],t.kind==='cam'?'Le contexte change la classe du mot. '+t.pair.test:'Classement confirmé.',expected.map(title).join(' · '));
@@ -88,7 +90,7 @@ export function evaluate(t,value){
   return verdict(ok,ok?[]:[issue(null,null,'construction')],ok?'La phrase respecte l’ordre demandé.':'Reprends l’ordre des classes et vérifie les accords.',target);
  }
  if(t.kind==='repair'||t.kind==='transform'){
-  const e=t.entry,target=e.correct?e.correct.join(' ')+'.':e.after;
+  const e=t.entry,target=e.wordAnswer??(e.correct?e.correct.join(' ')+'.':e.after);
   const ok=normalize(value)===normalize(target);
   return verdict(ok,ok?[]:[issue(e.focus,null,'accord',e.transform?'nombre':e.instruction??'')],ok?e.rule:'Vérifie cette règle. '+e.rule,target);
  }
@@ -99,9 +101,9 @@ export function answers(t){
  if(t.kind==='hunt')return t.expected;
  if(t.kind==='tri')return t.items.map(x=>x.c);
  if(t.kind==='cam')return [...t.pair.classes,...(t.just?[manipulations[t.pair.id].answer]:[])];
- if(t.kind==='odd')return {word:t.entry.items.at(-1).word,common:t.entry.common};
+ if(t.kind==='odd')return {word:t.entry.items.find(x=>x.c===t.entry.other).word,common:t.entry.common};
  if(t.kind==='lab')return t.entry.text;
- return t.entry.correct?t.entry.correct.join(' ')+'.':t.entry.after;
+ return t.entry.wordAnswer??(t.entry.correct?t.entry.correct.join(' ')+'.':t.entry.after);
 }
 const safe=(s,allowed)=>s.tokens.every(t=>!t.c||allowed.includes(t.c));
 export function candidates(mode,level,selected,{ultimate=false,diagnostic=false}={}){
@@ -138,13 +140,14 @@ export function uniqueItems(list,count,excluded=[]){
  }
  return picked;
 }
-export function session(mode,level,selected){
+export function session(mode,level,selected,{cover=false}={}){
+ const goals=cover?[...levels[level-1][1]]:selected;
  if(mode==='diagnostic')return shuffle(keys.flatMap(c=>{
   const [item]=uniqueItems(candidates('tri',6,[c],{diagnostic:true}),1);
   return [item,...uniqueItems(candidates('chasseur',4,[c]),1,[item.items[0].s.id])];
  }));
  const coverage=(options,limit,initial=[])=>{
-  const out=[...initial], remaining=new Set(selected.filter(c=>!out.some(t=>t.classes.includes(c))));
+  const out=[...initial], remaining=new Set([...goals].filter(c=>!out.some(t=>t.classes.includes(c))));
   const signature=t=>t.s?.id??t.items?.[0]?.s.id??t.id;
   const available=shuffle(options.filter(t=>!out.some(existing=>signature(existing)===signature(t))));
   while(out.length<limit&&available.length){
@@ -172,5 +175,5 @@ export function session(mode,level,selected){
   for(const phase of [0,1,2,3])coverage(q.filter(t=>t.phase===phase),out.length+1,out).slice(-1).forEach(t=>{if(!out.includes(t))out.push(t);});
   return out;
  }
- return coverage(q,mode==='cameleon'?5:Math.max(selected.length,mode==='reparateur'||mode==='laboratoire'?4:5));
+ return coverage(q,mode==='cameleon'?5:Math.max(goals.length,mode==='reparateur'||mode==='laboratoire'?4:5));
 }

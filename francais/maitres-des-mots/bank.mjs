@@ -48,7 +48,7 @@ const roots=[
  ['La','lectrice','passionnée','ouvre','un','roman','feuillette','emprunte','lit'],
  ['Le','pilote','calme','consulte','une','carte','déplie','vérifie','range'],
  ['La','grimpeuse','prudente','inspecte','une','corde','attache','déroule','range'],
- ['Le','nageur','motivé','enfile','un','bonnet','ajuste','essuie','range'],
+ ['Le','nageur','motivé','enfile','son','bonnet','ajuste','retire','range'],
  ['La','danseuse','motivée','répète','un','pas','montre','essaie','invente'],
  ['Le','bricoleur','habile','fixe','une','étagère','monte','mesure','démonte'],
  ['La','couturière','habile','coupe','un','tissu','plie','mesure','choisit'],
@@ -61,7 +61,7 @@ const roots=[
 const frames=[
  x=>[x.det,x.n,x.v,x.od,x.o],
  x=>[x.det,x.n,x.a,x.v,x.od,x.o],
- x=>[x.det,x.n,x.v,x.od,x.o,tok(x.n.text==='danseuse'?'ici':'d’abord','b')],
+ x=>x.n.text==='danseuse'?[x.det,x.n,x.v,x.od,x.o,tok('ici','b')]:[tok('D’abord','b'),tok(','),tok(x.det.text.toLowerCase(),'d'),x.n,x.v,x.od,x.o],
  x=>[x.p,x.v,x.od,x.o,tok('aujourd’hui','b')],
  x=>[x.det,x.n,x.v2,x.od,x.o,...x.place],
  x=>[tok('Tiens','i'),tok('!'),x.det,x.n,x.v2,x.od,x.o],
@@ -79,7 +79,7 @@ const settings=[
 ];
 const rows=roots.map(([det,n,a,v,od,o,v2,v3,v4],i)=>({
  det:tok(det,'d'),n:tok(n,'n'),a:tok(a,'a'),v:tok(v,'v'),v2:tok(v2,'v'),v3:tok(v3,'v'),v4:tok(v4,'v'),od:tok(od,'d'),o:tok(o,'n'),
- p:tok(det==='Le'?'Il':'Elle','p'),p2:tok(det==='Le'?'il':'elle','p'),gender:od==='ses'?'les':od==='un'?'le':'la',place:settings[i].map((text,j)=>tok(text,'rdn'[j]))
+ p:tok(det==='Le'?'Il':'Elle','p'),p2:tok(det==='Le'?'il':'elle','p'),gender:od==='ses'?'les':od==='une'?'la':'le',place:settings[i].map((text,j)=>tok(text,'rdn'[j]))
 }));
 const annotated=[
  'Le~d|petit~a|chat~n|noir~a|observe~v|attentivement~b|les~d|oiseaux~n|du~r|jardin~n|.',
@@ -89,7 +89,8 @@ const annotated=[
  'Nora~n|va~v|jouer~v|quand~c|elle~p|aura~v|fini~v|.',
  'L’~d|équipe~n|s’~p|entraîne~v|souvent~b|au~r|stade~n|.',
  'Il~p|parle~v|aux~r|élèves~n|de~r|sa~d|classe~n|.',
- 'Hélas~i|!|Le~d|train~n|ne~b|part~v|pas~b|.'
+ 'Hélas~i|!|Le~d|train~n|ne~b|part~v|pas~b|.',
+ 'Elle~p|range~v|ses~d|affaires~n|.'
 ].map(split);
 // du/au/aux are multi-class units in a one-tile interface, so they are neutral here.
 for(const line of annotated)for(const t of line)if(['du','au','aux'].includes(t.text)){t.c=null;t.fused=true;}
@@ -121,29 +122,47 @@ const contrasts=[
 export const camPairs=contrasts.flatMap(([word,classes,...tail],i)=>tail.slice(0,3).map((line,j)=>({
  id:'cam-'+i+'-'+j,word,classes:[...classes],lines:line.split(' / ').map(s=>s.replace('*',word)),test:tail[3]
 })));
-const lists={
- n:'piste,casque,concert,train,orage,planète,montagne,tablette,fenêtre,signal',
- d:'un,une,ces,mes,tes,nos,vos,leur,chaque,plusieurs',
- a:'timide,fragile,solide,immense,utile,moderne,calme,curieux,prudent,minuscule',
- v:'dormir,écouter,étudier,choisir,construire,lire,courir,observer,écrire,partir',
- p:'je,tu,il,elle,nous,vous,ils,elles,moi,toi',
- b:'lentement,rapidement,souvent,ensuite,demain,ailleurs,doucement,vraiment,ici,toujours',
- r:'avec,sous,sur,vers,chez,sans,dans,depuis,entre,contre',
- c:'et,ou,mais,car,ni,lorsque,puisque,quoique,tandis que,alors que',
- i:'aïe !,ouf !,hélas !,zut !,hé !,bah !,oups !,bof !,chut !,oh !'
-};
-const pools=Object.fromEntries(Object.entries(lists).map(([c,s])=>[c,s.split(',')]));
-const context={
- d:['___ chat','___ amie','___ jeux','___ affaires','___ affaires','___ affaires','___ affaires','___ équipe','___ idée','___ projets'],
- a:['un élève ___','un écran ___','un mur ___','un hall ___','un outil ___','un lieu ___','une voix ___','un garçon ___','un cycliste ___','un détail ___'],
- p:['___ pars','___ pars','___ part','___ part','___ partons','___ partez','___ partent','___ partent','avec ___','avec ___'],
- r:['___ Maya','___ la table','___ la table','___ le parc','___ Maya','___ sac','___ la salle','___ lundi','___ les murs','___ le mur'],
- c:['Il avance ___ il observe.','Tu lis ___ tu écris.','Il veut jouer ___ il pleut.','Je rentre ___ il pleut.','Ni Leo ___ Ava ne parle.','Je sors ___ le soleil revient.','Je rentre ___ il pleut.','Il vient ___ le trajet soit long.','Il lit ___ elle joue.','Il lit ___ elle joue.']
-};
-const card=(c,i)=>({c,word:pools[c][i],line:context[c]?.[i]?.replace('___',pools[c][i])??pools[c][i]});
-export const oddities=Object.keys(pools).flatMap((common,j)=>Array.from({length:7},(_,k)=>{
- const other=Object.keys(pools).filter(c=>c!==common)[(j+k)%8];
- return {id:'intrus-'+j+'-'+k,common,other,items:[card(common,k),card(common,(k+1)%10),card(common,(k+2)%10),card(other,(j+k)%10)]};
+// A marked word can be accompanied by a full sentence. Each row has three
+// examples of the common class followed by a single contrasting example.
+const intruderRows=[
+ ['v','n','manger','ranger','changer','danger'],
+ ['n','v','souris|Une souris se cache.','tapis','radis','finis|Tu finis ton dessin.'],
+ ['v','n','dormir','partir','sortir','avenir'],
+ ['v','n','tourner','jouer','siffler','goûter|Le goûter est prêt.'],
+ ['n','v','son|Le son est trop fort.','poisson','frisson','finissons|Nous finissons demain.'],
+ ['n','v','robe','sable','table|La table est ronde.','parle|Maya parle doucement.'],
+ ['d','n','mon|Mon vélo roule bien.','ton|Ton chien dort.','son|Son train arrive.','son|Le son est clair.'],
+ ['d','v','la|La pluie cesse.','le|Le vent tombe.','les|Les feuillages bougent.','lis|Je lis un roman.'],
+ ['d','p','ce|Ce film me plaît.','ces|Ces films me plaisent.','ses|Ses amis arrivent.','se|Il se prépare.'],
+ ['d','p','leur|Leur équipe a gagné.','leurs|Leurs amis applaudissent.','nos|Nos amis applaudissent.','leur|On leur prête des vélos.'],
+ ['p','d','le|Je le connais.','la|Je la vois.','les|Je les entends.','les|Les élèves chantent.'],
+ ['p','d','lui|Je lui réponds.','leur|Je leur réponds.','vous|Je vous réponds.','leur|Leur message est bref.'],
+ ['a','n','rapide','solide','timide','pyramide'],
+ ['n','a','chaleur','douceur','peur','meilleur|Le résultat est meilleur.'],
+ ['a','n','fragile','facile','tranquille','ville'],
+ ['n','a','lecture','peinture','sculpture','mûre|La poire est mûre.'],
+ ['a','v','calme|La mer est calme.','ferme|Sa réponse est ferme.','sombre|La salle est sombre.','ferme|Il ferme la porte.'],
+ ['v','a','marche|Elle marche vite.','touches|Tu touches à tout.','penche|Il penche la tête.','blanche|La neige est blanche.'],
+ ['a','b','fort|Ce joueur est fort.','dur|Le sol est dur.','juste|La réponse est juste.','fort|Elle parle fort.'],
+ ['b','a','vite|Elle marche vite.','fort|Elle crie fort.','juste|Elle chante juste.','juste|La mesure est juste.'],
+ ['b','n','doucement','lentement','rapidement','bâtiment'],
+ ['n','b','moment','vêtement','sentiment','vraiment'],
+ ['b','a','bien|Il chante bien.','mal|Il chante mal.','mieux|Il chante mieux.','meilleur|Le résultat est meilleur.'],
+ ['r','b','avant|Ils partent avant midi.','après|Ils rentrent après minuit.','depuis|Ils jouent depuis lundi.','après|On en parlera après.'],
+ ['b','r','devant|Eli marche devant.','derrière|Noah reste derrière.','autour|Zoé regarde autour.','devant|Le bus s’arrête devant la gare.'],
+ ['r','p','en|Elle voyage en train.','de|Il revient de Lausanne.','à|Elle joue à Genève.','en|Il en revient.'],
+ ['c','b','quand|Je partirai quand tu arriveras.','comme|Comme il pleut, je reste.','puisque|Puisque tu es là, viens.','quand|Quand reviendras-tu ?'],
+ ['c','r','avant que|Sors avant que la pluie tombe.','après que|Je suis parti après que le train est arrivé.','pendant que|Je lis pendant que tu écris.','avant|Il part avant midi.'],
+ ['p','c','que|Le film que tu regardes me plaît.','qui|L’élève qui parle a raison.','dont|Le film dont tu parles est ici.','que|Je sais que tu as raison.'],
+ ['i','n','chut|Chut, le film commence.','zut|Zut, j’ai oublié mon billet.','bof|Bof, ce film m’a déçu.','chat|Le chat se cache.'],
+ ['i','v','tiens|Tiens, voilà Zoé !','allez|Allez, on commence !','dis donc|Dis donc, il fait froid ici !','tiens|Je tiens le panier.'],
+ ['i','a','bravo|Bravo, tu as réussi !','mince|Mince, la porte est fermée !','hélas|Hélas, il est parti !','mince|La couche est mince.']
+];
+export const oddities=intruderRows.map(([common,other,...values],i)=>({
+ id:'intrus-v2-'+i,common,other,items:values.map((value,j)=>{
+  const [word,line=word]=value.split('|');
+  return {word,line,c:j===3?other:common};
+ })
 }));
 const repairRows=[
  ['chien','chiens','petit','petits','aboie','aboient'],['oiseau','oiseaux','noir','noirs','chante','chantent'],
@@ -178,14 +197,14 @@ export const transformations=[
 
 // Six kernels combined with nine compatible enrichments, each written in three contexts.
 const kernels=[
- frames[0],frames[1],x=>[x.p,x.v,x.od,x.o],frames[7],frames[2],
- x=>[x.p,x.v,tok('vite','b'),x.od,x.o]
+ frames[0],frames[1],x=>[x.p,x.v,x.od,x.o],frames[7],x=>[x.det,x.n,x.v,x.od,x.o,tok('avec','r'),tok('soin','n')],
+ x=>[x.p,x.v,tok('rapidement','b'),x.od,x.o]
 ];
 const enrichments=[
  (t,x)=>t,
- t=>[...t,tok('dans','r'),tok('la','d'),tok('salle','n')],
+ (t,x)=>[...t,...x.place],
  t=>[...t,tok('sans','r'),tok('bruit','n')],
- t=>[...t,tok('avec','r'),tok('son','d'),tok('jeune','a'),tok('collègue','n')],
+ t=>[...t,tok('avant de','r'),tok('rejoindre','v'),tok('son','d'),tok('jeune','a'),tok('collègue','n')],
  (t,x)=>[...t,tok('et','c'),x.p2,tok('continue','v')],
  t=>prepend(t,[tok('Aujourd’hui','b'),tok(',')]),
  t=>prepend(t,[tok('Ce','d'),tok('matin','n'),tok(',')]),

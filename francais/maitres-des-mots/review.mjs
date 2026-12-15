@@ -1,5 +1,5 @@
-import {keys,candidates,shuffle,uniqueItems,classify,classHelp} from './engine.mjs?v=3';
-import {stepsFor,camManipulation} from './stages.mjs?v=3';
+import {keys,candidates,shuffle,uniqueItems,classify,classHelp} from './engine.mjs?v=4';
+import {stepsFor,camManipulation} from './stages.mjs?v=4';
 
 export function practice(problem,phase,exclude=[]){
  const types={accord:'reparateur',construction:'laboratoire',manipulation:'cameleon',intrus:'intrus',sélection:'chasseur'};

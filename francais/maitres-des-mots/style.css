@@ -58,3 +58,6 @@ textarea{min-height:78px}
 .result-banner .result-score{font-size:clamp(1.45rem,5vw,2.3rem);line-height:1.15}
 .result-banner .result-art{display:block;width:100%;height:clamp(82px,24vw,175px);object-fit:cover;object-position:50% 47%;border-radius:8px;margin-bottom:8px}
 @media(max-width:420px){.action-grid{gap:7px}.action-card,.level-card,.select-class{padding-inline:7px;font-size:.89rem}.action-card .ui-icon{width:17px;height:17px}}
+.constructed{min-height:48px;padding:6px;border:1px dashed #72909b;border-radius:10px;margin:8px 0}
+.constructed button,.word-edits button{min-height:44px}
+.short-answer{width:min(100%,18rem);font-size:1rem;margin:0 0 10px}

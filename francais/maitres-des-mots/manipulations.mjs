@@ -1,4 +1,4 @@
-import {camPairs} from './bank.mjs?v=3';
+import {camPairs} from './bank.mjs?v=4';
 
 const verbStems={porte:'port',marche:'march',livre:'livr',coupe:'coup',guide:'guid',note:'not',trace:'traç',réserve:'réserv',vide:'vid',ferme:'ferm',court:'cour'};
 const adverbEquivalents={dur:['intensément','avec énergie','avec intensité'],fort:['à voix haute','avec force','à pleine voix'],juste:['avec justesse','avec précision','avec précision'],bas:['à voix basse','à basse altitude','à voix basse'],bien:['correctement','clairement','avec justesse']};

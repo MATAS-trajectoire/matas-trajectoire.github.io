@@ -4,10 +4,10 @@
 <style>body{font:16px system-ui;margin:16px}iframe{display:block;border:1px solid #859cac;height:900px}#mount{overflow:auto}</style>
 <h1>Validation · Les maîtres des mots</h1><p id="report" role="status">Tests en cours…</p><div id="mount"></div>
 <script type="module">
-import {modes} from './bank.mjs?v=3';
-import {candidates,answers,title,keys} from './engine.mjs?v=3';
-import {key} from './progress.mjs?v=3';
-import {stepsFor} from './stages.mjs?v=3';
+import {modes} from './bank.mjs?v=4';
+import {candidates,answers,title,keys} from './engine.mjs?v=4';
+import {key} from './progress.mjs?v=4';
+import {stepsFor} from './stages.mjs?v=4';
 const report=document.querySelector('#report'),mount=document.querySelector('#mount');
 const initial=sessionStorage.getItem(key), passed=[];
 function assert(test,message){if(!test)throw new Error(message);}
@@ -23,7 +23,7 @@ let doc,frame,width=360;
 const state=()=>JSON.parse(sessionStorage.getItem(key));
 const size=()=>Object.keys(state()?.pending??{}).length;
 function getButton(text,scope=doc){
- return [...scope.querySelectorAll('button,a')].find(b=>!b.disabled&&!b.hidden&&(b.textContent===text||b.querySelector('strong')?.textContent===text));
+ return [...scope.querySelectorAll('button,a')].find(b=>!b.disabled&&!b.hidden&&(b.textContent===text||b.getAttribute('aria-label')===text||b.querySelector('strong')?.textContent===text));
 }
 function click(text,scope=doc){
  const b=getButton(text,scope);assert(b,'Commande absente : '+text);b.click();
@@ -32,7 +32,7 @@ async function open(query=''){
  frame=document.createElement('iframe');
  frame.title='Aperçu '+width+' px';frame.style.width=width+'px';
  const ready=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
- frame.src='./?validation=1&v=mots3'+query;
+ frame.src='./?validation=1&v=mots4'+query;
  mount.replaceChildren(frame);await ready;doc=frame.contentDocument;
 }
 async function view(label){
@@ -60,8 +60,8 @@ function solve(t){
    const verb=t.entry.tokens.findIndex(x=>x.c==='v');
    one.value=t.entry.tokens[verb].text;two.value=t.entry.tokens.slice(verb+1).find(x=>x.c==='n').text;
   }else if(t.phase===3)area.querySelector('textarea').value=t.entry.text;
-  else for(const token of t.entry.tokens)click(token.text,area.querySelector('.tokens'));
- }else area.querySelector('textarea').value=a;
+  else for(const token of t.entry.tokens)click(token.text,area.querySelector('.tokens:not(.constructed)'));
+ }else area.querySelector('textarea,.short-answer').value=a;
  click('Valider',area);
 }
 async function finish(expected,blind=false){
@@ -98,11 +98,32 @@ try{
  assert(doc.querySelector('dialog').open,'Confirmation absente après erreur');
  click('Continuer à jouer');
  click('La',exercise());assert(getButton('La',exercise()).getAttribute('aria-pressed')==='false','Désélection absente');
- click('un',exercise());click('Valider',exercise());click('un',exercise());click('ici',exercise());click('Valider',exercise());
- assert(exercise().querySelector('.word-line').textContent.includes('danseuse'),'Phrase supprimée à la réussite');
+ click('ici',exercise());click('Valider',exercise());
  assert(exercise().querySelector('.word.good').textContent==='ici','Réussite non marquée dans la phrase');
- click('Voir mon bilan');assert(doc.body.textContent.includes('2 erreurs corrigées'),'Compteur au bilan incorrect');
+ click('Voir mon bilan');
+ assert(doc.body.textContent.includes('0 / 1 réussites autonomes')&&doc.body.textContent.includes('1 après correction'),'Bilan de rattrapage incorrect');
+ await open('&activite=chasseur&niveau=3&fixture=danseuse');click('C’est parti !');
+ click('La',exercise());click('Valider',exercise());click('Annuler le dernier',exercise());
+ click('un',exercise());click('Valider',exercise());
+ assert(!getButton('Valider',exercise())&&!getButton('ici',exercise()),'Troisième essai possible');
+ assert(doc.body.textContent.includes('Réponse attendue'),'Correction finale absente');
+ click('Voir mon bilan');assert(doc.body.textContent.includes('1 non réussie'),'Échec final non compté');
 
+ await open();click('Parcours progressif');
+ assert(!doc.querySelector('.select-class,.all-classes'),'Le parcours permet de sélectionner les classes');
+ click('C’est parti !');await finish(5);click('Niveau suivant');
+ assert(!doc.querySelector('.select-class,.all-classes'),'Le niveau suivant permet de sélectionner les classes');
+
+ await open('&activite=laboratoire&niveau=6&fixture=doublon');click('C’est parti !');
+ const bank=[...exercise().querySelectorAll('.tokens')].at(-1);
+ const [first,second]=[...bank.querySelectorAll('button')].filter(b=>b.textContent==='le');
+ assert(first&&second,'Deux occurrences de le attendues');
+ first.click();second.click();click('Annuler le dernier',exercise());
+ assert(first.disabled&&!second.disabled,'Annulation incorrecte');
+ exercise().querySelector('.constructed button').click();
+ assert(!first.disabled&&!exercise().querySelector('.constructed button'),'Retrait incorrect');
+ first.click();second.click();click('Tout effacer',exercise());
+ assert(!first.disabled&&!second.disabled,'Effacement incorrect');
  for(const [i,w] of [360,390,430,768,1024,1440].entries()){
   width=w;await open();await view('accueil');
   await open('&activite='+modes[i][0]);await view('préparation');
@@ -115,6 +136,17 @@ try{
   assert(doc.body.textContent.includes('Mission accomplie !'),'Bilan absent');
   passed.push(width+' px ✓');report.textContent=passed.join(' · ');
  }
+
+ await open('&activite=reparateur&niveau=6&fixture=reparations');
+ click('C’est parti !');
+ assert(exercise().querySelector('input.short-answer')&&!exercise().querySelector('.highlight'),'Le mot incorrect est indiqué ou le champ court manque');
+ exercise().querySelector('input').value='  ABOIENT !  ';click('Valider',exercise());
+ assert(exercise().classList.contains('correct-context'),'Le mot seul avec ponctuation est refusé');
+ click('Continuer');
+ assert(exercise().querySelector('textarea'),'Le champ multiligne manque pour plusieurs accords');
+ solve(current());click('Voir mon bilan');
+ assert(doc.body.textContent.includes('2 / 2 réussites autonomes'),'Score du Réparateur incorrect');
+ report.textContent=passed.join(' · ');
 
  width=390;await open('&activite=tri&niveau=3');click('C’est parti !');
  const q=current(), wrong=[...exercise().querySelectorAll('.option')].find(b=>b.textContent!==title(answers(q)[0]));
@@ -130,9 +162,9 @@ try{
  click('Continuer');
  await open();click('Diagnostic');await finish(18,true);
  assert(doc.querySelector('h2').textContent==='Ton profil','Profil absent');
- await open();click('Mode ultime');click('Mode ultime général');await finish(9,true);
+ await open();click('Mode ultime');assert(!doc.querySelector('.select-class'),'Classes modifiables en ultime');click('Mode ultime général');await finish(9,true);
  assert(doc.body.textContent.includes('9 / 9'),'Bilan ultime incohérent');
- report.textContent=passed.join(' · ')+' · Deux erreurs puis réussite ✓ · Quitter et conserver ✓ · Diagnostic ✓ · Ma revanche ✓ · Mode ultime ✓';
+ report.textContent=passed.join(' · ')+' · Deux essais, verrouillage et bilan ✓ · Parcours imposé ✓ · Retrait de mots identiques ✓ · Deux formats de réparation ✓ · Quitter et conserver ✓ · Diagnostic ✓ · Ma revanche ✓ · Mode ultime ✓';
 }catch(error){report.textContent=passed.join(' · ')+' Échec : '+error.message;}
 finally{if(initial===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,initial);}
 </script></html>
