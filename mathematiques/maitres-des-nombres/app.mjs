@@ -112,7 +112,7 @@ function home(){
  const hasIssues=Object.keys(profile?.difficulties??{}).length>0;
  p.append(cards,row(b('Parcours progressif',()=>withProfile(routePage),'primary'),
   b('Mode ultime',()=>withProfile(ultimateMenu),'teal'),b('Ma revanche',review,'teal',!hasIssues),
-  b('Mes progrès',()=>withProfile(progressPage),'utility'),b('Aide-mémoire',reference,'utility')));
+  b('Mes progrès',()=>withProfile(progressPage),'utility'),b('Aide-mémoire',reference,'utility',profile?.run?.mode==='ultimate')));
  if(!hasIssues)p.append(el('p','Ma revanche s’ouvre après une difficulté repérée.'));
 }
 function menu(label,options,value,action){
@@ -179,6 +179,7 @@ function example(p,d){
  box.append(el('p',explainNumber(n,d)));p.append(box);
 }
 function reference(){
+ if(profile?.run?.mode==='ultimate'){home();return;}
  const p=page('Aide-mémoire');
  for(const d of criteria){p.append(el('h3','Divisibilité par '+d));example(p,d);}
  p.append(el('h3','Nombres premiers'),el('p','Un nombre premier possède exactement deux diviseurs positifs distincts, 1 et lui-même. '+explainPrime(1)),
@@ -338,7 +339,7 @@ function renderRun(){
    save();renderRun();return;
   }
   run.attempts++;
-  if(!result.ok&&!exploration&&run.mode!=='review-check')note(result.key,q);
+  if(!result.ok&&!exploration&&run.mode!=='review-check')for(const key of result.keys?.length?result.keys:[result.key])note(key,q);
   const finished=blind||result.ok||run.attempts>=2;
   if(!exploration&&!result.ok&&finished)run.failed=true;
   if(!exploration&&!result.ok)run.corrected=true;
@@ -411,7 +412,8 @@ function advance(){
 }
 function finish(run){
  profile.run=null;
- if(run.mode==='route')profile.routeIndex=(profile.routeIndex??0)+1;
+ const routePassed=run.results.every(r=>r.outcome==='discovery')||run.results.filter(r=>r.outcome==='autonomous').length/run.results.length>=0.8;
+ if(run.mode==='route'&&routePassed)profile.routeIndex=(profile.routeIndex??0)+1;
  if(run.mode==='review-train'){profile.review.phase='check';profile.review.training=run.questions[0];}
  if(run.mode==='review-check'){
   if(run.results.every(r=>r.outcome==='autonomous')){delete profile.difficulties[profile.review.key];profile.review=null;}
@@ -429,7 +431,10 @@ function finish(run){
   if(r.detail&&r.outcome==='failed')item.append(el('p',r.detail));list.append(item);
  }
  p.append(list);
- if(run.mode==='route')p.append(row(b('Étape suivante',routePage,'primary')));
+ if(run.mode==='route'){
+  if(!routePassed)p.append(el('p','Pour passer à l’étape suivante, réussis au moins 80 % des questions en autonomie. Tu peux prendre ta revanche ou refaire cette étape.','hint'));
+  p.append(row(b(routePassed?'Étape suivante':'Reprendre cette étape',routePage,'primary')));
+ }
  if(Object.keys(profile.difficulties).length)p.append(row(b('Ma revanche',review,'teal')));
  back(p);
 }
@@ -463,7 +468,11 @@ function review(){
  }
  p.append(b(state.phase==='check'?'Vérifier sans aide':'Je m’entraîne',()=>{
   let conf, questions;
-  if(key.startsWith('div-'))conf=settings('div',{criteria:[Number(key.slice(4))],types:['digit'],count:1});
+  if(key.startsWith('div-')){
+   const kind=issue.example?.kind;
+   const type=kind==='multi'?'yes':['yes','find','digit','match'].includes(kind)?kind:'yes';
+   conf=settings('div',{criteria:[Number(key.slice(4))],types:[type],count:1});
+  }
   else if(key==='sieve'){
    conf=settings('sieve',{level:state.phase==='check'?2:1,count:1,aid:state.phase==='check'?'free':'guided'});
   }else if(['one','odd','composite'].includes(key))conf=settings('prime',{count:1,level:key==='composite'?3:2});
