@@ -27,3 +27,22 @@
 .answer-log li{border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}
 @media(max-width:760px){.activity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.sieve{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+.activity-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr))}
+.activity .art-hunt,.activity .art-ppmc,.activity .art-pgdc{background-size:cover;background-position:center}
+.art-hunt{background-image:url('chasse.webp')}.art-ppmc{background-image:url('rendez-vous.webp')}.art-pgdc{background-image:url('partage.webp')}
+.number-lines{background:#edf5f8;border-radius:12px;padding:12px 20px 8px 12px;margin:14px 0}
+.number-lane{margin-bottom:12px}.number-track{position:relative;height:42px;border-bottom:2px solid #476477;margin-right:8px}
+.number-tick{position:absolute;bottom:3px;transform:translateX(-50%);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.number-tick::after{content:'';position:absolute;height:5px;border-left:1px solid currentColor;bottom:-6px;left:50%}
+.meeting{padding:1px 4px;background:#ffd36b;color:#142c46;border-radius:5px}
+.common-card{min-width:0;padding:10px 12px;border:1px solid #cfdee6;border-radius:10px;background:#f5fafb;overflow-wrap:anywhere}
+.common-card .number{font-size:clamp(1.2rem,4vw,1.75rem)}
+.common-chip{padding:3px 6px;font-size:1.15rem}
+.shared{background:#d0eee7;border-radius:5px}
+.problem{font-size:1.08rem;max-width:65ch}
+@media(max-width:600px){.activity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.common-columns{grid-template-columns:1fr}}
+.exponents{border-collapse:collapse;width:min(100%,30rem);margin:10px 0 14px;text-align:center}
+.exponents caption{text-align:left;font-weight:700}
+.exponents :is(th,td){padding:5px;border-bottom:1px solid var(--line)}
+.exponents th{background:#edf5f8}

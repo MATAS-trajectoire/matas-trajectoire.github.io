@@ -58,10 +58,14 @@ const url=process.argv[2];
   assert.equal((await state()).records.length,5);
   await click('Ma revanche');await click('Je m’entraîne');
   let run=(await state()).run;
-  await fill('Chiffre manquant',run.questions[0].expected[0]);await click('Valider');await click('Continuer');
+  const answerReview=async()=>{
+   const q=(await state()).run.questions[0];
+   if(q.kind==='digit'){await fill('Chiffre manquant',q.expected[0]);await click('Valider');}
+   else await tile(q.expected[0]).click();
+  };
+  await answerReview();await click('Continuer');
   await click('Ma revanche');await click('Vérifier sans aide');
-  run=(await state()).run;
-  await fill('Chiffre manquant',run.questions[0].expected[0]);await click('Valider');
+  await answerReview();
   await page.getByText('Réponse enregistrée.',{exact:true}).waitFor();
   const reviewed=(await state()).review.key;
   await click('Continuer');assert(!(reviewed in (await state()).difficulties));

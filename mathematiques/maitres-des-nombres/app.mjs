@@ -1,18 +1,23 @@
 import {rules,criteria,range,divisible,prime,factors,written,checkProduct,sieveSteps,series,assess,factOptions,explainNumber,explainPrime,equalSet} from './engine.mjs';
+import {commonModes,huntModes,issueText,issueHints,isCommon,commonSeries,assessCommon,reviewConfig,multiples,formatFactors,pgdc,ppmc,commonDivisors,exponentMap,label as methodLabel} from './commons.mjs';
+import {divisors} from './engine.mjs';
 import {read,write,newProfile,backup,merge} from './storage.mjs';
 
 const catalog=[
  ['div','Les clés de la divisibilité','Reconnais les critères et applique-les.'],
  ['prime','Le chasseur de nombres premiers','Trouve les nombres premiers dans une grille.'],
  ['sieve','Le crible mystérieux','Élimine les multiples pour révéler les nombres premiers.'],
- ['factor','La fabrique des facteurs','Décompose un nombre en facteurs premiers.']
+ ['factor','La fabrique des facteurs','Décompose un nombre en facteurs premiers.'],
+ ['hunt','La chasse aux multiples et aux diviseurs','Identifie et produis des multiples et des diviseurs.'],
+ ['ppmc','Le rendez-vous des multiples — PPMC','Trouve le plus petit multiple commun.'],
+ ['pgdc','Le partage parfait — PGDC','Trouve le plus grand diviseur commun.']
 ];
-const activityTitle=id=>catalog.find(x=>x[0]===id)?.[1]??id;
+const activityTitle=id=>catalog.find(x=>x[0]===id)?.[1]??(id==='mixed'?'PPMC ou PGDC ?':id);
 const issueNames={one:'Le statut de 1',odd:'Nombres impairs et nombres premiers',composite:'Reconnaître un nombre composé',
  factor:'Trouver un facteur premier',quotient:'Calculer le quotient',decomposition:'Terminer une décomposition',
  powers:'Utiliser les puissances',notation:'Écrire un produit',sieve:'Éliminer les multiples'};
-const issueName=key=>key.startsWith('div-')?'Divisibilité par '+key.slice(4):issueNames[key]??key;
-const settings=(activity,extra={})=>({activity,level:2,count:5,aid:'guided',criteria:[...criteria],format:'any',...extra});
+const issueName=key=>key.startsWith('div-')?'Divisibilité par '+key.slice(4):issueNames[key]??issueText[key]??key;
+const settings=(activity,extra={})=>({activity,level:2,count:5,aid:'guided',criteria:[...criteria],format:'any',method:activity==='mixed'?'mixed':'visual',topic:'both',arity:2,...extra});
 const pathway=[
  ['Je découvre les critères de divisibilité',settings('div',{level:1,criteria:[2,3,5,10],types:['yes','match']})],
  ['J’applique les critères de divisibilité',settings('div',{criteria:[4,6,8,9,25,100],count:10,types:['find','digit','multi']})],
@@ -20,7 +25,14 @@ const pathway=[
  ['Je reconnais les nombres premiers',settings('prime')],
  ['Je décompose avec de l’aide',settings('factor')],
  ['Je décompose en toute autonomie',settings('factor',{aid:'free'})],
- ['J’utilise les puissances',settings('factor',{aid:'free',level:3,format:'alternate'})]
+ ['J’utilise les puissances',settings('factor',{aid:'free',level:3,format:'alternate'})],
+ ['Je distingue les multiples et les diviseurs',settings('hunt')],
+ ['Je trouve les multiples et les diviseurs communs',settings('hunt',{topic:'common'})],
+ ['Je découvre le PPMC',settings('ppmc')],
+ ['Je calcule le PPMC en autonomie',settings('ppmc',{method:'free'})],
+ ['Je découvre le PGDC',settings('pgdc')],
+ ['Je calcule le PGDC en autonomie',settings('pgdc',{method:'free'})],
+ ['Je choisis entre PPMC et PGDC',settings('mixed')]
 ];
 const root=document.querySelector('#app'), db=read(localStorage);
 let profile=db.profiles.find(p=>p.id===db.active), intended=null, storageMessage='';
@@ -106,7 +118,8 @@ function home(){
  for(const [i,[id,title,desc]] of catalog.entries()){
   const tile=b('',()=>withProfile(()=>setup(id)),'activity');
   const art=el('div',undefined,'art');
-  art.style.backgroundPosition=(i%2*100)+'% '+(Math.floor(i/2)*100)+'%';
+  if(i<4)art.style.backgroundPosition=(i%2*100)+'% '+(Math.floor(i/2)*100)+'%';
+  else art.classList.add('art-'+id);
   const text=el('span');text.append(el('strong',title),el('small',desc));tile.append(art,text);cards.append(tile);
  }
  const hasIssues=Object.keys(profile?.difficulties??{}).length>0;
@@ -147,6 +160,14 @@ function setup(activity,mode='free',config=settings(activity)){
   if(mode!=='ultimate')p.append(row(menu('Accompagnement',[['guided','Guidé'],['middle','Intermédiaire'],['free','Autonome']],config.aid,v=>set('aid',v))));
   if(mode==='ultimate'||config.aid==='free')p.append(row(menu('Écriture',[['any','Écriture au choix'],['alternate','Passer d’une écriture à l’autre']],config.format,v=>set('format',v))));
  }
+ if(activity==='hunt')p.append(row(menu('Notions',huntModes,config.topic,v=>set('topic',v))));
+ if(['ppmc','pgdc','mixed'].includes(activity)){
+  const available=activity==='mixed'?[['mixed','Série mixte']]:mode==='ultimate'?commonModes.filter(([id])=>['free','context','mixed'].includes(id)):commonModes;
+  if(!available.some(([id])=>id===config.method))config.method=available[0][0];
+  p.append(row(menu('Type d’exercice',available,config.method,v=>set('method',v))));
+  if(['free','factors','decompose'].includes(config.method))p.append(row(menu('Nombre d’entiers',[[2,'Deux'],[3,'Trois']],config.arity,v=>set('arity',Number(v)))));
+  if(config.method!=='mixed')p.append(row(b('PPMC ou PGDC ?',()=>setup('mixed',mode),'teal')));
+ }
  if(mode==='ultimate')p.append(el('p','Un essai par question. Les corrections apparaissent dans le bilan.'));
  const start=b('Commencer',()=>startRun(mode==='ultimate'?{...config,aid:'free'}:config,mode),'primary',activity==='div'&&!config.criteria.length);
  p.append(start);back(p);
@@ -155,6 +176,7 @@ function ultimateMenu(){
  const p=page('Mode ultime');
  p.append(promptText('Choisis la compétence à évaluer.'));
  for(const [id,title] of catalog)p.append(row(b(title,()=>setup(id,'ultimate'),'teal')));
+ p.append(row(b('PPMC ou PGDC ?',()=>setup('mixed','ultimate'),'teal')));
  back(p);
 }
 function routePage(){
@@ -184,13 +206,29 @@ function reference(){
  for(const d of criteria){p.append(el('h3','Divisibilité par '+d));example(p,d);}
  p.append(el('h3','Nombres premiers'),el('p','Un nombre premier possède exactement deux diviseurs positifs distincts, 1 et lui-même. '+explainPrime(1)),
   el('h3','Facteurs premiers'),el('p','84 = 2 × 2 × 3 × 7 = 2² × 3 × 7. L’exposant compte les occurrences du facteur.'));
+ p.append(el('h3','Multiples et diviseurs'),el('p','6 × 4 = 24. 24 est un multiple de 6, et 6 est un diviseur de 24. Chaque entier positif est un multiple et un diviseur de lui-même. 1 divise tout entier positif. 0 est un multiple de tout entier positif et ne peut servir de diviseur.'),
+  el('h3','Première rencontre ou plus grand partage ?'));
+ const comparison=el('div',undefined,'grid common-columns');
+ for(const [method,intro,reason] of [
+  ['ppmc','Plus petit multiple commun','Pour que le résultat soit multiple des deux nombres, il faut assez d’occurrences de chaque facteur pour couvrir les deux décompositions.'],
+  ['pgdc','Plus grand diviseur commun','Pour que le résultat divise les deux nombres, chacun de ses facteurs doit être présent dans les deux décompositions. Le plus petit exposant fixe combien de fois on peut le prendre.']
+ ]){
+  const card=el('div',undefined,'common-card'), values=[24,36];
+  const answer=(method==='ppmc'?ppmc:pgdc)(...values);
+  card.append(el('h4',methodLabel(method)+' · '+intro),el('p',reason),
+   el('p','24 = 2³ × 3 · 36 = 2² × 3²'),el('p',methodLabel(method)+'(24 ; 36) = '+formatFactors(answer)+' = '+answer));
+  comparison.append(card);
+ }
+ p.append(comparison);
+ commonVisual(p,{type:'lines',values:[4,6],limit:24},12);
+ commonVisual(p,{type:'lists',values:[18,24]},6);
  back(p);
 }
 function startRun(config,mode='free',questions=null){
  if(profile.run&&!confirm('Remplacer la série en cours ?'))return;
  if(config.activity==='prime'&&innerWidth<480)config={...config,maxCards:10};
  const limit=[30,50,100][config.level-1];
- const list=questions??(config.activity==='sieve'?[{kind:'sieve',limit}]:series(config));
+ const list=questions??(isCommon(config.activity)?commonSeries({...config,ultimate:mode==='ultimate'}):config.activity==='sieve'?[{kind:'sieve',limit}]:series(config));
  if(!list.length)return;
  profile.run={mode,config,questions:list,i:0,attempts:0,selection:[],inputs:{},feedback:null,results:[],steps:0,
   corrected:false,failed:false,stack:[],discarded:[],kept:[]};
@@ -208,22 +246,87 @@ function statusText(run,blind){
  if(blind)return '';
  return run.attempts?'Un essai disponible':'Deux essais disponibles';
 }
+function commonVisual(p,visual,highlight=null,showCommon=false){
+ const {type,values,limit}=visual;
+ if(type==='lines'){
+  const chart=el('div',undefined,'number-lines');
+  for(const n of values){
+   const lane=el('div',undefined,'number-lane');
+   lane.append(el('strong','Multiples de '+n));
+   const track=el('div',undefined,'number-track');
+   for(const value of multiples(n,limit)){
+    const tick=el('span',String(value),'number-tick'+(value===highlight?' meeting':''));
+    tick.style.left=(value/limit*100)+'%';track.append(tick);
+   }
+   lane.append(track);chart.append(lane);
+  }
+  p.append(chart);return;
+ }
+ const list=el('div',undefined,'grid common-columns');
+ const common=type==='lists'&&(highlight!==null||showCommon)?commonDivisors(values):[];
+ for(const n of values){
+  const pane=el('div',undefined,'common-card');
+  if(type==='factors')pane.append(el('p',n+' = '+formatFactors(n),'number'));
+  else{
+   pane.append(el('strong','Diviseurs de '+n));
+   const chips=el('div',undefined,'row');
+   for(const d of divisors(n))chips.append(el('span',String(d),'common-chip'+(d===highlight?' meeting':common.includes(d)?' shared':'')));
+   pane.append(chips);
+  }
+  list.append(pane);
+ }
+ p.append(list);
+ if(type==='factors'){
+  const maps=values.map(exponentMap);
+  const primes=[...new Set(maps.flatMap(m=>Object.keys(m).map(Number)))].sort((a,b)=>a-b);
+  if(!primes.length)return;
+  const table=el('table',undefined,'exponents');
+  table.append(el('caption','Exposants dans les décompositions'));
+  const head=el('tr');head.append(el('th','Premier'),...values.map(n=>el('th',String(n))));table.append(head);
+  for(const prime of primes){
+   const line=el('tr');line.append(el('th',String(prime)),...maps.map(m=>el('td',m[prime]??'—')));table.append(line);
+  }
+  p.append(table);
+ }
+}
+function commonDescription(step){
+ if(step.product)return formatFactors(step.product);
+ if(step.fields)return step.fields.map(f=>f.label+' = '+f.answer).join(' · ');
+ return step.expected.map(x=>x===true?'Oui':x===false?'Non':x).join(', ')||'Aucun';
+}
 function renderRun(){
  const run=profile?.run;
  if(!run){home();return;}
  const q=run.questions[run.i];
  const p=page((run.mode==='ultimate'?'Mode ultime · ':'')+activityTitle(run.config.activity),true);
  const blind=['ultimate','review-check'].includes(run.mode);
+ const commonStep=q.kind==='common'?q.steps[run.steps]:null;
  const exploration=q.kind==='sieve'&&run.config.aid==='guided'&&!blind;
  const quotient=run.stack.at(-1)?.next??q.n;
  const stage=q.kind==='sieve'&&!blind?sieveSteps(q.limit)[run.steps]:null;
  const pbar=el('progress',undefined,'progress');
  pbar.max=run.questions.length;pbar.value=run.i;
  pbar.setAttribute('aria-label','Progression de la série');
- p.append(el('p',q.kind==='sieve'?'Grille de 1 à '+q.limit:'Question '+(run.i+1)+' sur '+run.questions.length),pbar);
+ p.append(el('p',q.kind==='sieve'?'Grille de 1 à '+q.limit:'Question '+(run.i+1)+' sur '+run.questions.length+(commonStep&&q.steps.length>1?' · Étape '+(run.steps+1)+' sur '+q.steps.length:'')),pbar);
  const feedback=run.feedback, locked=Boolean(feedback?.locked);
  let answerDescription='';
- if(q.kind==='factor'){
+ if(commonStep){
+  const step=commonStep;
+  p.append(promptText(step.prompt));
+  if(step.context)p.append(el('p',step.context,'problem'));
+  if(step.visual){
+   const corrected=!blind&&locked&&step.visual.type!=='factors';
+   const highlight=corrected&&step.key!=='hunt-cdivisor'?q.result:null;
+   commonVisual(p,step.visual,highlight,!blind&&(step.showCommon||corrected&&step.key==='hunt-cdivisor'));
+  }
+  answerDescription=commonDescription(step);
+  if(step.options){
+   if(step.multi&&!step.expected.length)p.append(el('p','Tu peux valider une sélection vide.'));
+   numberGrid(p,run,step.options,{single:!step.multi,locked,submit,blind});
+  }else if(step.fields){
+   inputForm(p,run,step.fields.map(f=>[f.id,f.label,true]),()=>submit({...run.inputs}),locked);
+  }else inputForm(p,run,[['answer',step.entry==='product'?'Décomposition':step.entry==='list'?'Nombres':'Réponse',step.entry==='number']],()=>submit(run.inputs.answer),locked);
+ }else if(q.kind==='factor'){
   if(q.aid==='free'){
    const instruction=q.format==='powers'?'Réécris le produit avec des puissances.':q.format==='expanded'?'Développe le produit en répétant les facteurs.':'Écris '+q.n+' comme produit de facteurs premiers.';
    p.append(promptText(instruction));
@@ -289,7 +392,8 @@ function renderRun(){
  if(locked)p.append(b('Continuer',advance,'primary'));
  if(!blind&&!locked&&!exploration){
   const details=el('details');details.append(el('summary','Explique-moi'));
-  if(q.kind==='match')details.append(el('p','Repère si la règle porte sur une somme, sur la fin du nombre ou sur deux tests à passer.'));
+  if(commonStep)details.append(el('p',issueHints[commonStep.key]??'Vérifie que chaque facteur est premier et que leur produit redonne le nombre.'));
+  else if(q.kind==='match')details.append(el('p','Repère si la règle porte sur une somme, sur la fin du nombre ou sur deux tests à passer.'));
   else if(q.d)example(details,q.d);
   else if(q.kind==='multi')for(const d of q.options)example(details,d);
   else if(q.kind==='prime'||q.kind==='sieve')details.append(el('p','Cherche exactement deux diviseurs positifs distincts. Par exemple, '+explainPrime(221)));
@@ -301,7 +405,9 @@ function renderRun(){
  function submit(value){
   if(run.feedback?.locked)return;
   let result, move;
-  if(q.kind==='factor'){
+  if(commonStep){
+   result=assessCommon(commonStep,value);
+  }else if(q.kind==='factor'){
    if(q.aid==='free'){
     if(!String(value??'').trim())return;
     result=checkProduct(value,q.n,q.format);
@@ -390,6 +496,12 @@ function advance(){
  const run=profile.run, q=run.questions[run.i], f=run.feedback;
  if(!f?.locked)return;
  const move=f.move;
+ if(q.kind==='common'){
+  run.commonHistory??=[];
+  run.commonHistory.push({prompt:q.steps[run.steps].prompt,detail:f.detail,ok:f.ok});
+  run.steps++;
+  if(run.steps<q.steps.length){resetStep(run);save();renderRun();return;}
+ }
  if(move){
   run.steps++;
   if(q.kind==='sieve'){
@@ -401,12 +513,14 @@ function advance(){
    if(move.next>1){run.options=null;resetStep(run);save();renderRun();return;}
   }
  }
+ const commonStep=q.kind==='common'?q.steps[run.steps]:null;
  const exploration=q.kind==='sieve'&&run.config.aid==='guided'&&run.mode!=='ultimate';
  const expected=q.kind==='factor'?q.n+' = '+written(factors(q.n))+' = '+written(factors(q.n),true):
   q.kind==='sieve'?'Nombres premiers · '+range(1,q.limit).filter(prime).join(', '):f.answerDescription;
- run.results.push({activity:run.config.activity,kind:q.kind,n:q.n,criteria:q.d?[q.d]:q.kind==='multi'?q.options:[],expected,detail:f.detail,
+ run.results.push({activity:run.config.activity,kind:q.kind,n:q.n,criteria:q.d?[q.d]:q.kind==='multi'?q.options:[],expected:q.kind==='common'?(q.operation?methodLabel(q.operation)+'('+q.values.join(' ; ')+') = '+q.result:expected):expected,detail:f.detail,
+  ...(q.kind==='common'?{steps:run.commonHistory}:{}),
   outcome:exploration?'discovery':run.failed?'failed':run.corrected?'corrected':run.usedHelp?'assisted':'autonomous'});
- run.i++;run.steps=0;run.stack=[];run.discarded=[];run.kept=[];run.options=null;
+ run.i++;run.steps=0;run.commonHistory=[];run.stack=[];run.discarded=[];run.kept=[];run.options=null;
  run.corrected=false;run.failed=false;run.usedHelp=false;resetStep(run);
  if(run.i===run.questions.length)finish(run);else{save();renderRun();}
 }
@@ -428,7 +542,10 @@ function finish(run){
  const list=el('ul',undefined,'answer-log');
  for(const r of run.results){
   const item=el('li',(r.outcome==='failed'?'! ':'✓ ')+(r.n!==undefined&&r.kind!=='factor'?r.n+' · ':'')+r.expected);
-  if(r.detail&&r.outcome==='failed')item.append(el('p',r.detail));list.append(item);
+  if(r.steps){
+   for(const step of r.steps)item.append(el('p',(step.ok?'✓ ':'! ')+step.prompt+' '+step.detail));
+  }else if(r.detail&&r.outcome==='failed')item.append(el('p',r.detail));
+  list.append(item);
  }
  p.append(list);
  if(run.mode==='route'){
@@ -454,9 +571,10 @@ function review(){
  const keys=Object.keys(profile.difficulties);
  if(!keys.length){home();return;}
  const state=profile.review??={key:keys[0],phase:'understand',training:null};
- if(!keys.includes(state.key)){state.key=keys[0];state.phase='understand';state.training=null;}
+ if(!keys.includes(state.key)){state.key=keys[0];state.phase='understand';state.training=null;state.initial=null;}
  save();
  const key=state.key, issue=profile.difficulties[key];
+ state.initial??=issue.example;save();
  const p=page(state.phase==='check'?'Je vérifie':'Je comprends');
  p.append(promptText(issueName(key)));
  if(state.phase!=='check'){
@@ -464,11 +582,14 @@ function review(){
   for(const k of keys)choices.append(b(issueName(k),()=>{profile.review={key:k,phase:'understand',training:null};save();review();},k===key?'teal':'utility'));
   p.append(choices);
   if(key.startsWith('div-'))example(p,Number(key.slice(4)));
-  else p.append(el('p',reviewNotes[key],'hint'));
+  else p.append(el('p',reviewNotes[key]??issueHints[key],'hint'));
  }
  p.append(b(state.phase==='check'?'Vérifier sans aide':'Je m’entraîne',()=>{
   let conf, questions;
-  if(key.startsWith('div-')){
+  if(issueText[key]){
+   conf=reviewConfig(key,issue.example);
+   questions=commonSeries(conf,[state.initial,state.training]);
+  }else if(key.startsWith('div-')){
    const kind=issue.example?.kind;
    const type=kind==='multi'?'yes':['yes','find','digit','match'].includes(kind)?kind:'yes';
    conf=settings('div',{criteria:[Number(key.slice(4))],types:[type],count:1});
@@ -478,13 +599,13 @@ function review(){
   }else if(['one','odd','composite'].includes(key))conf=settings('prime',{count:1,level:key==='composite'?3:2});
   else conf=settings('factor',{count:1,aid:['factor','quotient'].includes(key)?'middle':'free',
    format:key==='powers'?'alternate':'any'});
-  if(conf.activity!=='sieve')questions=series(conf,key,state.phase==='check'?state.training:issue.example);
+  if(!questions&&conf.activity!=='sieve')questions=series(conf,key,state.phase==='check'?state.training:issue.example);
   startRun(conf,state.phase==='check'?'review-check':'review-train',questions);
  },'primary'));back(p);
 }
 function progressPage(){
  const p=page('Mes progrès');
- for(const [id,title] of catalog){
+ for(const [id,title] of [...catalog,['mixed','PPMC ou PGDC ?']]){
   const records=profile.records.filter(r=>r.activity===id);
   const count=k=>records.filter(r=>r.outcome===k).length;
   const total=records.length-count('discovery');
@@ -501,4 +622,4 @@ function progressPage(){
  back(p);
 }
 const direct=new URLSearchParams(location.search).get('activite');
-if(catalog.some(x=>x[0]===direct))withProfile(()=>setup(direct));else home();
+if(direct==='mixed'||catalog.some(x=>x[0]===direct))withProfile(()=>setup(direct));else home();
