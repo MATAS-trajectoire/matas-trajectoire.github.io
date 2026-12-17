@@ -1,0 +1,29 @@
+@import url('../../francais/maitres-du-temps/style.css?v=1');
+:root{--art:url('univers.webp')}
+.activity-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.activity .art{aspect-ratio:1.2;background-size:cover;background-position:center}
+.activity .art{aspect-ratio:1;background-size:200% 200%}
+.activity span{padding:12px}
+.control-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.utility{color:#415b70;font-size:.95rem;background:#f4f8fa}
+.numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,70px),1fr));gap:8px;margin:12px 0}
+.numbers button{font-size:clamp(1.13rem,3vw,1.55rem);font-variant-numeric:tabular-nums;padding:3px;min-width:0}
+.numbers .selected{box-shadow:inset 0 0 0 2px var(--teal)}
+.sieve{grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.sieve button{font-size:clamp(.88rem,2.7vw,1.2rem);min-height:44px;padding:1px}
+.sieve button:disabled{opacity:1}
+.sieve .discarded{background:#e9eef1;color:#506778;text-decoration:line-through}
+.sieve .kept{background:#d6eee1;color:#114c32}
+.number{font-size:clamp(1.6rem,6vw,2.6rem);font-weight:800;font-variant-numeric:tabular-nums}
+.factor-stack{border-collapse:collapse;font-size:1.5rem;font-variant-numeric:tabular-nums;margin:10px 0}
+.factor-stack td{padding:4px 16px;text-align:right}
+.factor-stack td:first-child{border-right:2px solid var(--navy)}
+.input-row{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:8px 0}
+.input-row input{width:min(100%,21rem);font-size:1.2rem}
+.input-row input.short{width:min(100%,8rem)}
+.rule-example{font-size:1.15rem;margin:8px 0}
+.rule-example mark{background:#ffe6a4;color:var(--navy);border-radius:4px;padding:0 3px}
+.answer-log{list-style:none;padding:0}
+.answer-log li{border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}
+@media(max-width:760px){.activity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.sieve{grid-template-columns:repeat(6,minmax(0,1fr))}}
