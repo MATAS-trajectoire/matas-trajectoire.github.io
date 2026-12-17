@@ -148,8 +148,8 @@ export function generate(config,index=0,issue=null){
   return {kind:type,n,options,expected:options.filter(d=>divisible(n,d)),prompt:'Sélectionne les diviseurs de '+n+' parmi les nombres proposés.'};
  }
  if(type==='find'){
-  const base=sample(2,Math.floor(limit/d)-2)*d;
-  const options=shuffle([base,base-1,base+1,base+3+(d===3?1:0)].filter((v,i)=>i===0||!divisible(v,d)));
+  const base=sample(1,Math.max(1,Math.floor((limit-15)/d)))*d;
+  const options=shuffle([base,base-1,base+1,base+3+(d===3?1:0)].filter((v,i)=>i===0||(v>0&&v<=limit&&!divisible(v,d))));
   for(const k of range(2,15))if(options.length<4&&!options.includes(base+k)&&!divisible(base+k,d))options.push(base+k);
   return {kind:type,d,options:shuffle(options),expected:[base],prompt:'Quel nombre est divisible par '+d+' ?'};
  }
@@ -180,8 +180,9 @@ export function assess(q,value){
   return {ok:false,key,hint:key==='one'?'Combien de diviseurs distincts le nombre 1 possède-t-il ?':'Un entier impair peut avoir des diviseurs autres que 1 et lui-même.',
    detail:q.options.filter(n=>value.includes(n)!==q.expected.includes(n)).map(explainPrime).join(' ')};
  }
- const d=q.d??q.options.find(n=>value.includes(n)!==q.expected.includes(n));
- return {ok:false,key:'div-'+d,hint:q.kind==='match'?'Repère quels chiffres la règle te demande d’examiner.':q.kind==='multi'?
+ const missed=q.kind==='multi'?q.options.filter(n=>value.includes(n)!==q.expected.includes(n)):[];
+ const d=q.d??missed[0];
+ return {ok:false,key:'div-'+d,keys:missed.map(n=>'div-'+n),hint:q.kind==='match'?'Repère quels chiffres la règle te demande d’examiner.':q.kind==='multi'?
   'Vérifie chaque critère séparément.':rules[d],
   detail:q.kind==='digit'?'Les chiffres possibles sont '+q.expected.join(', ')+'.':
   q.kind==='match'?rules[d]+' C’est le critère de '+d+'.':
