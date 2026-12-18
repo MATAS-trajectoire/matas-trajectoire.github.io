@@ -399,6 +399,32 @@ function resumeRoute(){
  const {config,first,rest}=profile.continuation;
  profile.continuation=null;launch('route',config,first,rest);
 }
+function difficultyLabel(d){
+ const v=d.q.v, t=temporalLabel(d.q.t);
+ const labels={
+ 'mode':'Reconnaître le mode du verbe « '+v+' »',
+ 'temps':'Reconnaître le temps du verbe « '+v+' »',
+ 'infinitif':'Retrouver l’infinitif « '+v+' »',
+ 'personne':'Reconnaître ou employer la bonne personne de « '+v+' »',
+ 'auxiliaire':'Choisir le bon auxiliaire pour « '+v+' »',
+ 'accord':'Accorder correctement la forme de « '+v+' »',
+ 'participe passé':'Former le participe passé de « '+v+' »',
+ 'forme pronominale':'Employer le pronom réfléchi de « '+v+' »',
+ 'radical ou terminaison':'Conjuguer « '+v+' » correctement'
+ };
+ return (labels[d.type]??('Retravailler le verbe « '+v+' »'))+' — '+t;
+}
+function reviewMenu(){
+ const p=page('Ma revanche');
+ const list=Object.entries(profile.difficulties);
+ if(!list.length){p.append(node('p','Aucune difficulté à retravailler pour le moment.'));return;}
+ p.append(node('p','Choisis une difficulté à retravailler.','prompt'));
+ for(const [key,d] of list){
+  p.append(row(button(difficultyLabel(d),()=>{
+   profile.review={key,phase:'understand'};save();review();
+  },'teal')));
+ }
+}
 function review(){
  if(!profile)return;
  if(profile.run){
@@ -410,8 +436,7 @@ function review(){
  let state=profile.review;
  if(!state||state.phase==='done'||!profile.difficulties[state.key]){
   if(!list.length){page('Ma revanche').append(node('p','Aucune difficulté à retravailler pour le moment.'));return;}
-  state=profile.review={key:list[0][0],phase:'understand'};
-  save();
+  reviewMenu();return;
  }
  const issue=profile.difficulties[state.key], target=issue.q;
  const config={...defaults(),verbs:[target.v],times:[target.t],people:[target.p]};
@@ -422,13 +447,11 @@ function review(){
   issue.type==='mode'||issue.type==='temps'?['portal','mechanic','write']:['mechanic','write'];
  const plan=types.map(id=>({id,questions:series(config,id,8).filter(same).slice(0,1)})).find(x=>x.questions.length);
  const p=page(state.phase==='check'?'Je vérifie':'Je comprends');
- p.append(node('p',target.v+' · '+temporalLabel(target.t)+' · '+issue.type,'prompt'));
+ p.append(node('p',difficultyLabel(issue),'prompt'));
  if(state.phase!=='check'){
   const model=series(config,'write',8).find(same);
   if(model)p.append(node('p',explanation(model),'hint'));
-  p.append(row(...list.map(([key,d])=>button(d.q.v+' · '+d.type,()=>{
-   profile.review={key,phase:'understand'};save();review();
-  },'subtle tool'))));
+  p.append(button('Choisir une autre difficulté',reviewMenu,'subtle tool'));
  }
  if(plan)p.append(button(state.phase==='check'?'Commencer sans aide':'Je m’entraîne',()=>{
   launch(state.phase==='check'?'review-check':'review-train',config,plan);
@@ -480,7 +503,7 @@ function dashboard(by='v'){
   const grouped=new Map();
   for(const d of issues)grouped.set(d.type,(grouped.get(d.type)??0)+d.count);
   for(const [type,count] of grouped)p.append(node('p',type+' · '+count));
- }else for(const d of issues)p.append(node('p',d.q.v+' · '+temporalLabel(d.q.t)+' · '+d.type+' · '+d.count));
+ }else for(const d of issues)p.append(node('p',difficultyLabel(d)+' · '+d.count));
  if(!issues.length)p.append(node('p','Aucune difficulté enregistrée.'));
 }
 const direct=new URLSearchParams(location.search).get('activite');
