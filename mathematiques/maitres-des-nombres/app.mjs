@@ -537,7 +537,7 @@ function finish(run){
  save();
  const p=page('Bilan · '+activityTitle(run.config.activity));
  const count=k=>run.results.filter(r=>r.outcome===k).length;
- p.append(el('p',count('autonomous')+' réussites autonomes · '+count('corrected')+' réussites après correction · '+count('failed')+' non réussies'+(count('assisted')?' · '+count('assisted')+' avec rappel':''),'score'));
+ p.append(el('p',count('autonomous')+' réussite'+(count('autonomous')===1?' autonome':'s autonomes')+' · '+count('corrected')+' réussite'+(count('corrected')===1?'':'s')+' après correction · '+count('failed')+' non réussie'+(count('failed')===1?'':'s')+(count('assisted')?' · '+count('assisted')+' avec rappel':''),'score'));
  if(count('discovery'))p.append(el('p','Crible guidé terminé. Cette découverte est enregistrée sans score.'));
  const list=el('ul',undefined,'answer-log');
  for(const r of run.results){
@@ -609,13 +609,14 @@ function progressPage(){
   const records=profile.records.filter(r=>r.activity===id);
   const count=k=>records.filter(r=>r.outcome===k).length;
   const total=records.length-count('discovery');
-  p.append(el('h3',title),el('p',total+' séries ou questions évaluées · '+count('autonomous')+' réussites autonomes · '+count('corrected')+' réussites après correction · '+count('failed')+' non réussies'+(count('assisted')?' · '+count('assisted')+' avec rappel':'')));
+  p.append(el('h3',title),el('p',total+' séries ou questions évaluées · '+count('autonomous')+' réussite'+(count('autonomous')===1?' autonome':'s autonomes')+' · '+count('corrected')+' réussite'+(count('corrected')===1?'':'s')+' après correction · '+count('failed')+' non réussie'+(count('failed')===1?'':'s')+(count('assisted')?' · '+count('assisted')+' avec rappel':'')));
   if(count('discovery'))p.append(el('p',count('discovery')+' grilles découvertes en mode guidé.'));
  }
  p.append(el('h3','Critères rencontrés'));
  for(const d of criteria){
   const seen=profile.records.filter(r=>r.criteria?.includes(d));
-  if(seen.length)p.append(el('p','Par '+d+' · '+seen.filter(r=>r.outcome==='autonomous').length+' réussites autonomes sur '+seen.length+' questions'));
+  const successes=seen.filter(r=>r.outcome==='autonomous').length;
+  if(seen.length)p.append(el('p','Par '+d+' · '+successes+' réussite'+(successes===1?' autonome':'s autonomes')+' sur '+seen.length+' questions'));
  }
  const keys=Object.keys(profile.difficulties);
  if(keys.length)p.append(el('h3','À retravailler'),el('p',keys.map(issueName).join(' · ')),b('Ma revanche',review,'teal'));

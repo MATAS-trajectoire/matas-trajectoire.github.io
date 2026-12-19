@@ -124,6 +124,7 @@ try{
  assert(!first.disabled&&!exercise().querySelector('.constructed button'),'Retrait incorrect');
  first.click();second.click();click('Tout effacer',exercise());
  assert(!first.disabled&&!second.disabled,'Effacement incorrect');
+ click('Quitter l’activité');click('Quitter');
  for(const [i,w] of [360,390,430,768,1024,1440].entries()){
   width=w;await open();await view('accueil');
   await open('&activite='+modes[i][0]);await view('préparation');
@@ -151,7 +152,7 @@ try{
  width=390;await open('&activite=tri&niveau=3');click('C’est parti !');
  const q=current(), wrong=[...exercise().querySelectorAll('.option')].find(b=>b.textContent!==title(answers(q)[0]));
  wrong.click();assert(wrong.classList.contains('wrong'),'Erreur de tri non corrigée au clic');
- const saved=JSON.stringify(state());
+ const saved=JSON.stringify({...state(),activeRun:null});
  click('Quitter l’activité');click('Quitter');
  assert(doc.querySelector('h2').textContent==='Choisis ton activité','Impossible de quitter après une erreur');
  await open();assert(JSON.stringify(state())===saved,'Progrès perdus ou réussite ajoutée');

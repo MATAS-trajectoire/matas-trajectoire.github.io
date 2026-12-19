@@ -23,7 +23,35 @@ for(const rule of Object.values(mission.rules)){
   item.textContent=rule;
   get('rules').append(item);
 }
-let mode, rounds, position, errors, locked, results, progress=0;
+let mode, rounds, position, errors, locked, results, feedback='', progress=0;
+const runKey=mission.key+'-active';
+let active=null;
+if(mission.resume){
+ try{active=JSON.parse(localStorage.getItem(runKey));}catch{}
+}
+function updateResume(){
+ if(!mission.resume)return;
+ get('resume').hidden=get('abandon').hidden=!active;
+}
+function saveRound(){
+ if(!mission.resume)return;
+ active={mode,previous,deck,rounds:rounds.map(round=>round.skill),position,errors,locked,results,feedback};
+ try{localStorage.setItem(runKey,JSON.stringify(active));}catch{}
+ updateResume();
+}
+function discard(){
+ active=null;
+ try{localStorage.removeItem(runKey);}catch{}
+ updateResume();
+}
+function resume(){
+ ({mode,previous,deck,position,errors,locked,results,feedback}=active);
+ const built=mission.build(mission.variants[previous]);
+ rounds=active.rounds.map(skill=>built.find(round=>round.skill===skill));
+ get('reference').hidden=mode==='ultimate';
+ get('reference').open=false;
+ screen('game');render(true);
+}
 try { progress=Number(localStorage.getItem(mission.key+'-completed'))||0; } catch {}
 if(mission.scene){
  const status=document.createElement('p');
@@ -36,6 +64,7 @@ function screen(id){
   get('back').hidden=id==='menu';
 }
 function start(kind){
+  if(active&&!confirm('Abandonner la partie enregistrée et recommencer ?'))return;
   mode=kind;
   if(!deck.length){
     deck=shuffle(mission.variants.map((_,i)=>i));
@@ -61,17 +90,18 @@ function button(label,action){
   node.addEventListener('click',action);
   return node;
 }
-function render(){
-  locked=false;
+function render(restoring=false){
+  if(!restoring){locked=false;feedback='';saveRound();}
   const round=rounds[position], form=get('answer');
   get('progress').textContent=(position+1)+' / '+rounds.length;
   get('stage').textContent=mode==='review'?'Ma revanche':round.stage;
   get('prompt').textContent=mode==='ultimate'?round.ultimate:mode==='review'?(round.review??round.prompt):round.prompt;
   get('evidence').hidden=mode!=='story'||position===0;
   get('evidence').textContent=mode==='story'&&position?rounds[position-1].clue:'';
-  get('feedback').textContent='';
-  get('next').hidden=true;
+  get('feedback').textContent=feedback;
+  get('next').hidden=!locked;
   form.replaceChildren();
+  if(locked){get('next').focus();return;}
   const scene=get('scene');
   if(scene&&mission.scene){
     scene.replaceChildren();
@@ -121,7 +151,8 @@ function grade(value){
   if(locked||!value.trim()) return;
   const round=rounds[position];
   const answers=[(mode==='ultimate'?round.ultimateAnswer:mode==='review'?round.reviewAnswer:null)??round.answer,...(round.alternatives??[])];
-  const exact=answers.some(answer=>normalize(answer)===normalize(value));
+  const answerText=round.diagnose?normalize(value).replace(/[.!?,:;]+$/,''):normalize(value);
+  const exact=answers.some(answer=>normalize(answer)===answerText);
   const grammar=round.grammar;
   let structure=false;
   if(grammar){
@@ -144,15 +175,17 @@ function grade(value){
   const correct=exact||structure;
   const note=correct&&!exact?' Structure correcte. Formulation proposée : '+answers[0]+'.':'';
   const rule=mission.rules[round.skill];
+  const diagnostic=!correct&&round.diagnose?round.diagnose(normalize(value).replace(/[,:;]+$/,'')):null;
+  const explanation=diagnostic?.text??rule;
   if(!correct){
     errors++;
-    if(rule){missed.add(round.skill);save();}
+    if(rule&&diagnostic?.grammar!==false){missed.add(round.skill);save();}
     if(mode!=='ultimate'){
-      get('feedback').textContent=(rule??'Relis la réponse du gardien à l’étape précédente.')+(rule?' Réessaie pour débloquer l’indice.':'');
+      get('feedback').textContent=(explanation??'Relis la réponse du gardien à l’étape précédente.')+(rule?' Réessaie pour débloquer l’indice.':'');
       if(!rule) get('feedback').textContent+=' '+rounds[position-1].clue;
-      return;
+      feedback=get('feedback').textContent;saveRound();return;
     }
-    results.push(rule+' Réponse possible : '+answers[0]+'.');
+    results.push(explanation+' Réponse possible : '+answers[0]+'.');
   }else if(mode==='review'){
     missed.delete(round.skill);
     save();
@@ -161,12 +194,16 @@ function grade(value){
   locked=true;
   get('answer').querySelectorAll('button,input').forEach(node=>node.disabled=true);
   get('feedback').textContent=mode==='ultimate'?'Réponse enregistrée.':mode==='review'?'Bien joué. '+rule+note:round.clue+note;
+  feedback=get('feedback').textContent;saveRound();
   get('next').hidden=false;
   get('next').focus();
 }
 get('next').onclick=()=>{
+  if(!locked)return;
   position++;
   if(position<rounds.length){render();return;}
+  locked=false;
+  if(mission.resume)discard();
   screen('end');
   get('outcome').textContent=mode==='review'?'Revanche terminée':mode==='ultimate'&&errors?'Dossier à reprendre':(mission.success??'Brevet retrouvé !');
   get('result').textContent=errors?errors+' erreur(s). '+results.join(' '):'Toutes les réponses sont justes.';
@@ -183,3 +220,9 @@ get('start').onclick=()=>start('story');
 get('ultimate').onclick=()=>start('ultimate');
 get('review').onclick=()=>start('review');
 get('back').onclick=()=>{screen('menu');get('start').focus();};
+
+if(mission.resume){
+ get('resume').onclick=resume;
+ get('abandon').onclick=()=>{if(confirm('Abandonner cette partie en cours ?'))discard();};
+ updateResume();
+}

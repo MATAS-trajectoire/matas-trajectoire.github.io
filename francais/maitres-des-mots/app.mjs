@@ -16,6 +16,16 @@ const el=(tag,text='',cls='')=>{
  if(text)n.textContent=text;
  return n;
 };
+function remember(){
+ state.activeRun=run?{...run,level,selected,progressive,earlier:[...run.earlier],newIssues:[...run.newIssues]}:null;
+ persist();
+}
+function resume(){
+ const saved=state.activeRun;
+ ({level,selected,progressive}=saved);
+ run={...saved,earlier:new Set(saved.earlier),newIssues:new Set(saved.newIssues)};
+ if(run.showSummary)camSummary(run.list[run.i]);else render();
+}
 function button(text,action,cls='primary'){
  const b=el('button',text,cls);b.type='button';b.addEventListener('click',action);return b;
 }
@@ -28,7 +38,7 @@ function confirmQuit(after){
  const dialog=el('dialog','','quit-dialog');
  const title=el('h2','Quitter l’activité ?');title.id='quit-title';
  dialog.setAttribute('aria-labelledby',title.id);
- const p=el('p','Ta partie en cours sera interrompue. Les progrès déjà enregistrés seront conservés.');
+ const p=el('p','Ta partie en cours sera abandonnée. Les progrès déjà enregistrés seront conservés.');
  const buttons=el('div','','commands');
  const stay=button('Continuer à jouer',()=>dialog.close(),'secondary');
  const quit=button('Quitter',()=>{dialog.close();after();},'dark');
@@ -41,10 +51,11 @@ function shell(title,badge='FRANÇAIS · S-COOL'){
  const nav=el('nav');
  const back=link('Retour à la bibliothèque',library);
  back.addEventListener('click',event=>{
-  if(!run&&!recovery)return;
+  if(!recovery)return;
   event.preventDefault();confirmQuit(()=>{location.href=library;});
  });
- nav.append(back,(run||recovery)?button('Quitter l’activité',()=>confirmQuit(home),'quiet'):
+ if(run)nav.append(button('Enregistrer et quitter',home,'quiet'));
+ nav.append(back,(run||recovery)?button('Quitter l’activité',()=>confirmQuit(()=>{if(run){state.activeRun=null;persist();}home();}),'quiet'):
   button('Les maîtres des mots',home,'quiet'));
  const h=el('header','','mast');h.append(el('p',badge),el('h1','Les maîtres des mots'));
  const panel=el('section','','panel');
@@ -67,6 +78,10 @@ function actions(host,list){
 function home(){
  run=recovery=null;progressive=false;
  const p=shell('Choisis ton activité');
+ if(state.activeRun)actions(p,[
+  ['Reprendre',resume,'primary'],
+  ['Abandonner la partie',()=>{if(confirm('Abandonner cette partie en cours ?')){state.activeRun=null;persist();home();}},'quiet']
+ ]);
  const grid=el('div','','mode-grid');
  for(const [id,label,description] of modes){
   const tile=el('article','','mode-card');
@@ -166,8 +181,9 @@ function start(mode,plan=null){
   list=['repare-0-2','repare-0-3'].map(id=>examples.find(t=>t.id===id));
  }
  if(!list.length)return;
+ if(state.activeRun&&!confirm('Abandonner la partie enregistrée et commencer une nouvelle partie ?'))return;
  run={mode,list,i:0,sub:0,stepRecords:[],records:[],hint:false,earlier:new Set(pending().map(p=>p.key)),newIssues:new Set()};
- recovery=null;render();
+ recovery=null;remember();render();
 }
 function classesRow(keys){
  const row=el('div','','class-row');for(const c of keys)row.append(badge(c));return row;
@@ -285,7 +301,7 @@ function taskUI(host,t,submit,{blind=false}={}){
     if(match)b.replaceChildren(line.slice(0,match.index),el('strong',match[0]),line.slice(match.index+match[0].length));
     b.setAttribute('aria-label',label);
    }
-   row.append(b);
+   b.dataset.choice=JSON.stringify(t.kind==='tri'?[value]:value);row.append(b);
   }
   controls.append(row);return controls;
  }else if(t.kind==='lab'){
@@ -339,7 +355,8 @@ function render(){
  const p=shell(modeLabel(run.mode),blind?modeLabel(run.mode).toUpperCase():'NIVEAU '+level+' · '+levels[level-1][0]);
  progress(p,run.i,run.list.length,steps.length>1?run.sub+1:null,steps.length);
  p.append(el('p',t.prompt,'prompt'));
- let locked=false,controls,hints,last='',attempts=0;
+ let locked=false,controls,hints;
+ const step=run.step??={last:'',attempts:0,locked:false};
  const remaining=el('p','Deux essais disponibles','counter');
  const feedback=el('div');feedback.setAttribute('role','status');
  const submit=(value,selectedTile)=>{
@@ -348,16 +365,15 @@ function render(){
    feedback.replaceChildren(card('Réponse attendue','Fais ta sélection ou écris ta réponse.'));return;
   }
   const signature=JSON.stringify(t.kind==='hunt'?[...value].sort((a,b)=>a-b):typeof value==='string'?normalize(value):value);
-  if(signature===last){
+  if(signature===step.last){
    if(selectedTile)selectedTile.classList.add('wrong');
    return;
   }
-  const first=++attempts===1;last=signature;
+  const first=++step.attempts===1;step.last=signature;
   const result=evaluate(t,value);
   const isClassification=t.kind==='single'||t.kind==='tri'||t.kind==='hunt';
   note(state,isClassification?t:{...t,classes:[]},result,first&&!run.hint,{first});
   for(const issue of result.misses)run.newIssues.add(issue.key);
-  persist();
   if(!blind)remaining.textContent='';
   if(!blind&&!result.ok&&!result.manual&&first){
    remaining.textContent='Un essai disponible';selectedTile?.classList.add('wrong');
@@ -367,9 +383,13 @@ function render(){
     tile.classList.toggle('good',value.includes(i)&&!result.wrong.includes(i));
    }
    feedback.replaceChildren(card('À vérifier',result.detail,'wrong'));
-   return;
+   step.retry=result.detail;remember();return;
   }
-  locked=true;run.stepRecords.push({t,result,value,autonomous:result.ok&&first&&!run.hint,retried:!first});
+  step.locked=true;run.stepRecords.push({t,result,value,autonomous:result.ok&&first&&!run.hint,retried:!first});
+  remember();reveal(result,selectedTile);
+ };
+ function reveal(result,selectedTile){
+  locked=true;remaining.textContent='';
   if(hints)hints.hidden=true;
   if(blind)controls.replaceChildren();
   else {
@@ -388,17 +408,25 @@ function render(){
   if(!blind&&!result.ok&&!result.manual)feedback.append(card('Réponse attendue',result.text));
   if(result.manual&&!blind)feedback.append(card('Exemple possible',result.text),el('p','Suis-je l’ordre demandé ? Les mots s’accordent-ils dans le groupe nominal ? Le verbe s’accorde-t-il avec son sujet ? Tu peux aussi demander une validation à l’enseignant.'));
   const next=button(run.sub===steps.length-1&&run.i===run.list.length-1&&!(parent.kind==='cam'&&!blind)?'Voir mon bilan':'Continuer',()=>{
-   if(run.sub<steps.length-1){run.sub++;run.hint=false;render();return;}
+   if(run.sub<steps.length-1){run.sub++;run.hint=false;run.step=null;remember();render();return;}
    const evaluated=run.stepRecords;
    const result={ok:evaluated.every(x=>x.result.ok),manual:evaluated.some(x=>x.result.manual),misses:evaluated.flatMap(x=>x.result.misses),text:evaluated.map(x=>x.result.text).join(' · '),detail:evaluated.map(x=>x.result.detail).join(' ')};
    run.records.push({t:parent,result,steps:evaluated,autonomous:evaluated.every(x=>x.autonomous),retried:evaluated.some(x=>x.retried)});
-   if(parent.kind==='cam'&&!blind)camSummary(parent);else advance();
+   if(parent.kind==='cam'&&!blind){run.showSummary=true;remember();camSummary(parent);}else advance();
   });
   feedback.append(next);next.focus();
- };
+ }
  controls=taskUI(p,t,submit,{blind});
  if(!blind&&!(t.kind==='lab'&&t.phase===3))p.append(remaining);
- p.append(feedback);if(!blind)hints=help(p,t,()=>{if(run)run.hint=true;});
+ p.append(feedback);if(!blind)hints=help(p,t,()=>{if(run){run.hint=true;remember();}});
+ if(step.locked){
+  const {result,value}=run.stepRecords.at(-1);
+  const tile=[...controls.querySelectorAll('.option')].find(b=>b.dataset.choice===JSON.stringify(value));
+  reveal(result,tile);
+  if(!blind&&typeof value==='string'&&!tile)feedback.prepend(card('Ta réponse',value));
+ }
+ else if(step.retry){remaining.textContent='Un essai disponible';feedback.replaceChildren(card('À vérifier',step.retry,'wrong'));}
+
 }
 function camSummary(t){
  const p=shell('Deux phrases, deux classes','CAMÉLÉON GRAMMATICAL');
@@ -410,11 +438,11 @@ function camSummary(t){
  p.append(button(run.i===run.list.length-1?'Voir mon bilan':'Mot suivant',advance));
 }
 function advance(){
- run.i++;run.sub=0;run.stepRecords=[];run.hint=false;
- if(run.i===run.list.length)finish();else render();
+ run.i++;run.sub=0;run.stepRecords=[];run.hint=false;run.step=null;run.showSummary=false;
+ if(run.i===run.list.length)finish();else{remember();render();}
 }
 function finish(){
- const done=run;run=null;state.sessions++;
+ const done=run;if(!done)return;run=null;state.activeRun=null;state.sessions++;
  if(done.mode==='diagnostic')state.diagnostic=diagnosis(done.records);
  persist();
  const graded=done.records.filter(r=>!r.result.manual);
@@ -527,4 +555,4 @@ function advanceReview(){
  actions(p,[['Mes progrès',dashboard],['Choisir une autre activité',home]]);
 }
 const direct=params.get('activite');
-if(modes.some(m=>m[0]===direct))setup(direct);else home();
+if(!state.activeRun&&modes.some(m=>m[0]===direct))setup(direct);else home();

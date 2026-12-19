@@ -34,7 +34,8 @@ function link(text,href,action){
  if(action)a.addEventListener('click',action);
  return a;
 }
-function warn(){return confirm('Quitter maintenant ? La progression de cette partie sera perdue.');}
+function warn(){return confirm('Quitter cette activité ?');}
+function remember(){state.activeRun=run;persist();}
 function reviewing(){return Object.keys(state.pending).length>0;}
 function progress(host,total,current){
  const bar=el('div','','segments');
@@ -48,13 +49,15 @@ function shell(title,tag=''){
  app.dataset.mode=tag==='MODE ULTIME'?'ultimate':'';
  const nav=el('nav');
  nav.append(link('Retour à la bibliothèque',library,event=>{
-  if(!run&&!review)return;
+  if(!review)return;
   if(!warn()){event.preventDefault();return;}
   run=review=null;
  }));
- if(run||review)nav.append(button(tag==='MODE ULTIME'?'Quitter l’épreuve':'Quitter la mission',()=>{
-  if(warn())home();
- },'quiet'));
+ if(run)nav.append(button('Enregistrer et quitter',home,'quiet'),
+  button(tag==='MODE ULTIME'?'Quitter l’épreuve':'Quitter la mission',()=>{
+   if(confirm('Abandonner cette partie en cours ?')){state.activeRun=null;persist();home();}
+  },'quiet'));
+ else if(review)nav.append(button('Quitter la revanche',()=>{if(warn())home();},'quiet'));
  const header=el('header','','mast');
  header.append(el('p',tag||motto),el('h1','Le club mystère'));
  const panel=el('section','','panel');
@@ -65,7 +68,7 @@ function shell(title,tag=''){
  return panel;
 }
 window.addEventListener('beforeunload',event=>{
- if(run||review){event.preventDefault();event.returnValue='';}
+ if(review){event.preventDefault();event.returnValue='';}
 });
 function portraits(c,club){
  const row=el('div','','people');
@@ -88,15 +91,20 @@ function home(){
  p.prepend(hero);
  const steps=el('ol','','steps');
  for(const text of ['Observe · Découvre le loisir.','Interroge · Pose deux questions en anglais.','Trouve le club · Choisis le club et explique ton choix.'])steps.append(el('li',text));
+ if(state.activeRun){
+  p.append(button('Reprendre',()=>{run=state.activeRun;run.c=cases[run.index];render();}),
+   button('Abandonner la partie',()=>{if(confirm('Abandonner cette partie en cours ?')){state.activeRun=null;persist();home();}},'quiet'));
+ }
  p.append(steps,button('Commencer la mission',()=>start('story')),el('p','L’enquête te guide à travers cinq étapes.'));
  const rb=button('Ma revanche',beginReview,'secondary');
  rb.disabled=!reviewing();
  p.append(rb,el('p',rb.disabled?'Ce mode s’ouvrira si une difficulté est repérée.':'Retravaille les difficultés repérées dans tes réponses.'),button('Mode ultime',()=>start('ultimate'),'dark'),el('p','Mène l’enquête en autonomie et découvre ton bilan à la fin.'));
 }
 function start(mode){
+ if(state.activeRun&&!confirm('Abandonner la partie enregistrée et commencer une nouvelle partie ?'))return;
  const index=nextCase(state,cases.length);persist();
  run={mode,index,c:cases[index],i:0,records:[],errors:0,chosen:null,locked:false};
- review=null;render();
+ review=null;remember();render();
 }
 function bubble(title,text,style=''){
  const d=el('div','','bubble '+style);
@@ -180,15 +188,19 @@ function render(){
   }
   const result=assess(t,value);
   if(!ultimate&&!result.ok){
-   if(!result.validEnglish){run.errors++;record(state,result.code,run.index);persist();}
+   if(!result.validEnglish){run.errors++;record(state,result.code,run.index);}
    if(container)for(const b of container.querySelectorAll('button'))b.classList.remove('wrong');
    selected?.classList.add('wrong');
    feedback.replaceChildren(bubble(result.validEnglish?'Formulation possible':'⚠ À vérifier',result.detail,'wrong'));
+   run.retry={detail:result.detail,validEnglish:result.validEnglish};remember();
    return;
   }
   run.locked=true;
   if(i===3)run.chosen=c.clubs.find(club=>club.label===value);
   run.records.push({t,value,result,instruction:[prompt,sentence].filter(Boolean).join(' ')});
+  remember();reveal(value,result);
+ };
+ function reveal(value,result){
   controls.replaceChildren();
   if(aids)aids.hidden=true;
   if(ultimate)feedback.replaceChildren(bubble('','Réponse enregistrée.'));
@@ -203,10 +215,12 @@ function render(){
   if(!ultimate&&i===4)feedback.append(bubble('Un message pour toi',thanks(c,run.chosen)));
   const next=button(i===4?'Voir mon bilan':'Continuer',()=>{
    if(i===4){summary();return;}
-   run.i++;run.locked=false;render();
+   run.i++;run.locked=false;run.retry=null;remember();render();
   });
   feedback.append(next);next.focus();
- };
+ }
+ if(run.locked){const {value,result}=run.records.at(-1);reveal(value,result);return;}
+ if(run.retry)feedback.replaceChildren(bubble(run.retry.validEnglish?'Formulation possible':'⚠ À vérifier',run.retry.detail,'wrong'));
  if(i===3)choices(controls,shuffle(c.clubs),submit);
  else if(i===0&&!ultimate)choices(controls,shuffle([t.model,c.person.name+' '+t.club.base+' '+t.club.object+'.',c.person.name+' does '+t.club.third+' '+t.club.object+'.']),submit);
  else field(controls,submit,{short:i===0,tokens:i===1&&!ultimate?shuffle([...t.model.slice(0,-1).split(' '),'?']):[],end:i===4&&!ultimate});
@@ -232,7 +246,7 @@ function answerCard(title,value,style,other){
  return card;
 }
 function summary(){
- const attempt=run;run=null;
+ const attempt=run;if(!attempt)return;run=null;state.activeRun=null;
  const {c,mode,records,errors,chosen,index}=attempt, ultimate=mode==='ultimate';
  const score=records.filter(r=>r.result.ok).length;
  if(ultimate){
