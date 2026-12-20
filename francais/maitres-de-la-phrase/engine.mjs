@@ -88,6 +88,24 @@ export function ultimateBuilderClues(q){
  return {cards};
 }
 
+const pluralBuilderVerbs = new Set(['s’envolent','patientent','s’éteignent','avancent','discutent',
+ 'tombent','se saluent','grincent','moutonnent','grandissent','se sont retrouvées']);
+
+export function ultimateBuilderPrompt(q){
+ if(q.options?.length!==2)return q.prompt;
+ const {tense}=ultimateBuilderClues(q);
+ return 'Écris la phrase en conjuguant le verbe au '+tense+'.';
+}
+
+export function ultimateBuilderFeedback(q,answer){
+ if(q.options?.length!==2)return '';
+ const {subject,infinitive,tense}=ultimateBuilderClues(q);
+ if(!infinitive||normalize(answer)!==normalize(subject+' '+infinitive))return '';
+ const verb=q.options[1][1];
+ const number=pluralBuilderVerbs.has(verb)?'pluriel':'singulier';
+ return '« '+subject+' » est à la 3e personne du '+number+'. Au '+tense+', écris « '+verb+' » à la place de l’infinitif « '+infinitive+' ».';
+}
+
 function build(p,variant){
  const base={id:p.id+':build:'+variant,skill:'construction',tracks:p.groups.filter(g=>g.role!=='v').map(g=>g.role),hint:'Vérifie dans quel ordre les groupes sont demandés. Relis la phrase à voix basse.',explanation:'Une construction possible · '+p.text,displayAnswer:p.text,prompt:'Assemble les groupes dans cet ordre.'};
  const structure=p.groups.map(g=>g.role==='v'?'verbe':name(g.role)).join(' + ');

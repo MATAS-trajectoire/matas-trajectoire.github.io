@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {corpus,contrasts,lookup,surface,functions} from './corpus.mjs';
-import {activities,catalog,grade,normalize,createSeries,reviewPool,ultimateBuilderClues} from './engine.mjs';
+import {activities,catalog,grade,normalize,createSeries,reviewPool,ultimateBuilderClues,ultimateBuilderPrompt,ultimateBuilderFeedback} from './engine.mjs';
 import {transformations} from './transformations.mjs';
 import {createRun,submit,advance} from './session.mjs';
 import {fresh,profile,backup,merge,read,write} from './storage.mjs';
@@ -34,6 +34,13 @@ for(const {steps:[q]} of ultimateBuild){
  assert.equal(grade(q,q.answer[0]).ok,true);
  assert.equal(grade(q,clues.subject+' '+clues.infinitive).ok,false);
 }
+const maya=ultimateBuild.find(({steps:[q]})=>q.options[0][1]==='Maya').steps[0];
+assert.equal(ultimateBuilderPrompt(maya),'Écris la phrase en conjuguant le verbe au présent.');
+assert.match(ultimateBuilderFeedback(maya,'  MAYA hésiter. '),/3e personne du singulier.*hésite/);
+assert.equal(ultimateBuilderFeedback(maya,'Lina hésiter'),'');
+assert.equal(ultimateBuilderFeedback(maya,'Maya hésite'),'');
+const oiseaux=ultimateBuild.find(({steps:[q]})=>q.options[0][1]==='Deux oiseaux').steps[0];
+assert.match(ultimateBuilderFeedback(oiseaux,"Deux oiseaux s'envoler"),/3e personne du pluriel/);
 for(let level=2;level<=6;level++)for(const {steps:[q]} of catalog('batisseur',level,true)){
  const values=ultimateBuilderClues(q).cards.map(([id])=>id);
  const expected=q.options.map(([id])=>id);

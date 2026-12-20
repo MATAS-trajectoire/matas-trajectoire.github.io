@@ -1,5 +1,5 @@
 import {lookup,functions,levels,levelFocus,surface} from './corpus.mjs';
-import {activities,catalog,createSeries,name,correction,reviewPool,difficultyLabel,shuffle,ultimateBuilderClues} from './engine.mjs';
+import {activities,catalog,createSeries,name,correction,reviewPool,difficultyLabel,shuffle,ultimateBuilderClues,ultimateBuilderPrompt,ultimateBuilderFeedback} from './engine.mjs';
 import {read,write,profile,backup,merge} from './storage.mjs';
 import {createRun,submit,advance,silent,stats} from './session.mjs';
 import {cap} from './transformations.mjs';
@@ -86,7 +86,8 @@ function exercise(){
    return '<p class="phrase">'+marked(sentence,g)+' '+chip(name(g.role),g.role)+'</p>';
   }).join('')+'<p>Le groupe reste le même, mais sa fonction change parce qu’il ne joue pas le même rôle dans les deux phrases.</p>'+action('Continuer','next','primary');
  }else{
-  body='<p class="prompt">'+esc(q.prompt)+'</p>';
+  const isUltimateBuilder=r.mode==='ultime'&&t.activity==='batisseur';
+  body='<p class="prompt">'+esc(isUltimateBuilder?ultimateBuilderPrompt(q):q.prompt)+'</p>';
   if(p||q.quote)body+='<p class="phrase">'+(p?marked(p,group):esc(q.quote))+'</p>';
   if(q.structure)body+='<p class="structure">'+esc(q.structure)+'</p>';
   if(q.kind==='manual')body+='<p>Vérifie les groupes demandés, leur ordre, le sens et l’accord du verbe. Fais relire ta phrase par ton enseignant. Cette production ne compte pas dans le score.</p>';
@@ -94,9 +95,9 @@ function exercise(){
    (!d.done&&i>0?action('←','move-back','quiet','data-value="'+i+'" aria-label="Avancer '+esc(q.options.find(item=>item[0]===id)?.[1])+'"'):'')+'</span>').join(''):'<span>Ta phrase se construit ici.</span>')+'</div>';
   if(q.kind==='write'||q.kind==='manual'){
    if(q.options){
-    const clues=r.mode==='ultime'&&t.activity==='batisseur'?ultimateBuilderClues(q):{cards:q.options.slice().reverse()};
+    const clues=isUltimateBuilder?ultimateBuilderClues(q):{cards:q.options.slice().reverse()};
     if(clues.cards)body+='<div class="row">'+clues.cards.map(([,word])=>'<span class="card">'+esc(word)+'</span>').join('')+'</div>';
-    else body+='<p>Utilise le sujet et conjugue le verbe au '+esc(clues.tense)+'.</p><dl class="builder-clues"><dt>Sujet</dt><dd>'+esc(clues.subject)+'</dd><dt>Verbe à l’infinitif</dt><dd>'+esc(clues.infinitive)+'</dd></dl>';
+    else body+='<dl class="builder-clues"><dt>Sujet</dt><dd>'+esc(clues.subject)+'</dd><dt>Verbe à l’infinitif</dt><dd>'+esc(clues.infinitive)+'</dd></dl>';
    }
    body+='<label>Ta réponse<textarea class="answer-input" rows="2" '+(d.done?'readonly':'')+'>'+esc(d.answer)+'</textarea></label>';
   }else{
@@ -133,6 +134,16 @@ function balance(){
  const scored=r.results.length-count('manual');
  const score=count('auto');
  const failed=r.results.filter(x=>x.status==='fail');
+ const builderTasks=r.mode==='ultime'&&r.activity==='batisseur'?new Map(r.tasks.flatMap(t=>t.steps.map(q=>[q.id,q]))):null;
+ const failedCard=x=>{
+  const q=builderTasks?.get(x.id);
+  const reference=!builderTasks&&lookup[x.p]?'<p>'+esc(lookup[x.p].text)+'</p>':'';
+  const feedback=builderTasks?(q?ultimateBuilderFeedback(q,x.answer):''):x.explanation;
+  return '<article class="card"><h3>'+esc(name(x.skill))+'</h3>'+reference+
+   '<p>'+esc(q?ultimateBuilderPrompt(q):x.prompt)+'</p><p class="feedback warn">Ta réponse · '+esc(x.answer)+
+   '</p><p class="feedback good">'+(builderTasks?'Réponse attendue':'Réponse possible')+' · '+esc(x.expected)+'</p>'+
+   (feedback?'<p>'+esc(feedback)+'</p>':'')+'</article>';
+ };
  let diagnostic='';
  if(r.mode==='diagnostic'){
   const results=Object.keys(functions).map(k=>{
@@ -148,8 +159,7 @@ function balance(){
  Object.entries(stats).map(([k,v])=>'<dt>'+v+'</dt><dd>'+count(k)+'</dd>').join('')+'</dl>'+
  (r.mode==='parcours'?'<p>'+((score/scored)>=.8?'Niveau validé.':'Tu peux refaire ce niveau.')+'</p>':'')+diagnostic+'</section>'+
  '<section class="panel"><h2>Ce que tu as réussi</h2>'+r.results.filter(x=>['auto','retry','help'].includes(x.status)).map(r=>'<p>✓ '+esc(r.answer)+' · '+esc(name(r.skill))+'</p>').join('')+
- '<h2>À retravailler</h2>'+(failed.length?failed.map(x=>'<article class="card"><h3>'+esc(name(x.skill))+'</h3>'+(lookup[x.p]?'<p>'+esc(lookup[x.p].text)+'</p>':'')+
- '<p>'+esc(x.prompt)+'</p><p class="feedback warn">Ta réponse · '+esc(x.answer)+'</p><p class="feedback good">Réponse possible · '+esc(x.expected)+'</p><p>'+esc(x.explanation)+'</p></article>').join(''):'<p>Aucune tâche non réussie dans cette série.</p>')+
+ '<h2>À retravailler</h2>'+(failed.length?failed.map(failedCard).join(''):'<p>Aucune tâche non réussie dans cette série.</p>')+
  (count('manual')?'<h2>Productions à relire</h2>'+r.results.filter(x=>x.status==='manual').map(x=>'<p>'+esc(x.answer)+'</p>').join(''):'')+'</section>'+
  '<div class="row">'+(r.mode==='parcours'&&current.level>r.level?action('Niveau suivant','parcours','primary'):'')+action('Ma revanche','review','teal',availableReview()?'':'disabled')+action('Mes progrès','progress')+'</div>'+nav();
 }
