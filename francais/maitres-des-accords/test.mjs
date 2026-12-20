@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {contexts,transformations,traps,normalize,tokenize} from './corpus.mjs';
-import {activities,bank,series,grade,remediation,explain} from './engine.mjs';
+import {activities,bank,series,grade,remediation,explain,reportedSkill} from './engine.mjs';
 import {createRun,submit,advance,silent} from './session.mjs';
 import {profile,fresh,backup,merge} from './storage.mjs';
 const get=id=>transformations.find(t=>t.id===id);
@@ -71,3 +71,18 @@ const state=fresh();assert.equal(merge(state,backup([p])),1);assert.equal(merge(
 const sources=new Set([...contexts.map(c=>c.defaultSource),...traps.map(t=>t.source)]);
 console.log(sources.size+' phrases de référence distinctes · '+transformations.length+' transformations dirigées distinctes · '+checked+' tâches corrigées sur les deux modes.');
 console.log(Object.fromEntries(Object.keys(activities).map(k=>[k,bank(k).length])));
+
+const domino=bank('domino',1)[0];
+const writing=bank('grande',1)[0];
+assert.equal(domino.steps[0].skill,'changements');
+assert.ok(domino.skills.includes('changements')&&!domino.skills.includes('transformation'));
+assert.equal(writing.steps[0].skill,'transformation');
+const legacy={...domino,steps:[{...domino.steps[0],skill:'transformation'}]};
+const historic={skill:'transformation',activity:'domino',status:'auto'};
+assert.equal(reportedSkill(historic),'changements');
+assert.equal(historic.skill,'transformation');
+const resumed=createRun('libre','domino',1,[legacy]);
+resumed.draft.answer=legacy.steps[0].answer;
+assert.ok(submit(p,resumed));
+assert.equal(resumed.results[0].skill,'changements');
+assert.equal(resumed.results[0].status,'auto');

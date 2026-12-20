@@ -18,10 +18,11 @@ const change=t=> 'Mets '+(t.object?'le groupe complément':'le groupe sujet')+' 
 const transformMeta=t=>({direction:t.direction,gender:t.gender,number:t.number,skills:t.skills});
 function transformTask(t,activity,blind){
  const base={id:activity+'-'+t.id,t,source:t.source,expected:t.answer};
- const config=[...transformMeta(t).skills,'transformation'];
+ const skill=activity==='domino'?'changements':'transformation';
+ const config=[...transformMeta(t).skills,skill];
  let q;
  if(activity==='domino'){
-  q=task(base,'select',change(t)+' Sélectionne les mots dont la forme écrite change.','transformation',{
+  q=task(base,'select',change(t)+' Sélectionne les mots dont la forme écrite change.',skill,{
    options:tokenOptions(t.a),answer:t.changed,distinguish:true
   });
  }else if(activity==='metamorphe'){
@@ -34,6 +35,9 @@ function transformTask(t,activity,blind){
  }
  return row(base.id,activity,t.level,t.base,[q],{...transformMeta(t),skills:config});
 }
+// Les séries historiques du Domino portaient le même identifiant que la réécriture.
+export const reportedSkill=({activity,skill})=>activity==='domino'&&skill==='transformation'?'changements':skill;
+
 const firstTransform=transformations.filter(t=>/(?:-0-[123]|-1-3)$/.test(t.id));
 const repairContexts=firstTransform.filter(t=>t.changed.length>=2&&t.changed.some(i=>t.tokens[i].role==='nom'||t.tokens[i].role==='adj'||t.tokens[i].role==='verbe'));
 const seenRepairs=new Set();

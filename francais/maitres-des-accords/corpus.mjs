@@ -9,7 +9,7 @@ export const skills={
  det:'Accord du déterminant', nom:'Forme du nom', adj:'Accord de l’adjectif', verbe:'Accord sujet-verbe',
  attribut:'Accord de l’attribut', être:'Participe passé avec être', avoir:'Participe passé avec avoir',
  participe:'Participe passé employé comme adjectif', stable:'Éléments à conserver', donneur:'Donneur d’accord',
- repère:'Repérage des erreurs', transformation:'Réécriture complète', piège:'Pièges syntaxiques'
+ repère:'Repérage des erreurs', changements:'Repérage des mots qui changent', transformation:'Réécriture complète', piège:'Pièges syntaxiques'
 };
 export const hints={
  det:'Quel est le genre et le nombre du nom accompagné par ce déterminant ?',nom:'Le nom demandé désigne-t-il une ou plusieurs personnes ou choses ? Vérifie aussi sa forme.',
@@ -18,6 +18,7 @@ export const hints={
  être:'Dans cette construction avec être, repère le sujet de l’auxiliaire.',avoir:'Cherche le CVD et sa position par rapport au participe.',
  participe:'Quel nom le participe complète-t-il ?',stable:'Quels mots appartiennent à la partie de la phrase qui doit rester identique ?',
  donneur:'Cherche le groupe ou le mot auquel le receveur est rattaché.',repère:'Vérifie les liens entre déterminant, nom, adjectif et verbe.',
+ changements:'Compare le groupe de départ et le groupe demandé. Quels mots changent à l’écrit ?',
  transformation:'Relis chaque chaîne séparément, puis vérifie les groupes à conserver.',piège:'Cherche le sujet et son noyau, même si d’autres noms ou pronoms sont plus proches.'
 };
 const features=['masculin singulier','féminin singulier','masculin pluriel','féminin pluriel'];

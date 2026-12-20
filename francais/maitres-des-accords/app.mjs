@@ -1,4 +1,4 @@
-import {activities,series,bank,remediation,expected,explain} from './engine.mjs';
+import {activities,series,bank,remediation,expected,explain,reportedSkill} from './engine.mjs';
 import {levels,skills,hints,reason} from './corpus.mjs';
 import {notes} from './memo.mjs';
 import {profile,read,write,backup,merge} from './storage.mjs';
@@ -107,15 +107,15 @@ function exercise(){
 }
 function balance(){
  const r=run(), count=k=>r.results.filter(x=>x.status===k).length,score=count('auto');
- const properties=[...new Set(r.results.map(x=>x.skill))];
- const bySkill=properties.map(k=>{const records=r.results.filter(x=>x.skill===k);
+ const properties=[...new Set(r.results.map(reportedSkill))];
+ const bySkill=properties.map(k=>{const records=r.results.filter(x=>reportedSkill(x)===k);
   return '<dt>'+escape(skillName(k))+'</dt><dd>'+records.filter(x=>x.status==='auto').length+' / '+records.length+'</dd>';}).join('');
  const suggested=r.results.filter(x=>x.status==='fail').map(x=>x.skill).some(x=>['det','nom','adj'].includes(x))?1:r.results.some(x=>x.status==='fail'&&x.skill==='verbe')?3:4;
  return hero(r.mode==='ultime'?'Épreuve terminée !':r.mode==='diagnostic'?'Ton diagnostic':'Session terminée !')+
  '<section class="panel"><h2>Réussites autonomes</h2><p class="score">'+score+' / '+r.results.length+'</p><dl>'+Object.entries(stats).map(([k,v])=>'<dt>'+escape(v)+'</dt><dd>'+count(k)+'</dd>').join('')+'</dl>'+
  (r.mode==='parcours'?'<p>'+(score/r.results.length>=.8?'Niveau validé.':'Tu peux refaire ce niveau.')+'</p>':'')+
  (r.mode==='diagnostic'?'<p>Point de départ suggéré · niveau '+suggested+'. Ce bilan donne quelques repères pour l’entraînement.</p>':'')+'<dl>'+bySkill+'</dl></section>'+
- '<section class="panel"><h2>Retour sur tes réponses</h2>'+r.results.map(x=>'<article class="card"><h3>'+escape(skillName(x.skill))+'</h3><p>'+escape(x.source)+'</p><p>'+escape(x.prompt)+'</p>'+
+ '<section class="panel"><h2>Retour sur tes réponses</h2>'+r.results.map(x=>'<article class="card"><h3>'+escape(skillName(reportedSkill(x)))+'</h3><p>'+escape(x.source)+'</p><p>'+escape(x.prompt)+'</p>'+
  '<p class="feedback '+(x.status==='fail'?'warn':'good')+'">Ta réponse · '+escape(x.answer)+'</p><p>Réponse attendue · '+escape(x.expected)+'</p>'+
  (x.sentence&&x.sentence!==x.expected&&x.sentence!==x.source?'<p>Phrase transformée · '+escape(x.sentence)+'</p>':'')+
  '<p>'+escape(x.explanation)+'</p>'+(x.details&&x.status==='fail'?'<ul>'+x.details.map(d=>'<li>'+escape(d.given||'—')+(d.ok?' ✓':' → '+escape(d.expected))+'</li>').join('')+'</ul>':'')+'</article>').join('')+'</section>'+
@@ -138,7 +138,7 @@ function progress(){
   return '<h2>'+escape(label)+'</h2><dl>'+Object.entries(groups).map(([k,v])=>'<dt>'+escape(k)+'</dt><dd>'+Object.keys(stats).map(s=>v[s]).join(' / ')+'</dd>').join('')+'</dl>';
  };
  return hero('Mes progrès')+'<section class="panel"><p>Autonomes / deuxième essai / avec aide / à retravailler</p>'+
- aggregate('Types d’accord',r=>skillName(r.skill))+aggregate('Activités',r=>title(r.activity))+aggregate('Niveaux',r=>'Niveau '+r.level)+aggregate('Transformations',r=>r.direction)+
+ aggregate('Types d’accord',r=>skillName(reportedSkill(r)))+aggregate('Activités',r=>title(r.activity))+aggregate('Niveaux',r=>'Niveau '+r.level)+aggregate('Transformations',r=>r.direction)+
  '<h2>Difficultés actuelles</h2>'+issues().map(([k,r])=>'<p>'+escape(reviewLabel(k))+' · '+r.times+'</p>').join('')+'</section>'+nav();
 }
 function render(focus=false){
