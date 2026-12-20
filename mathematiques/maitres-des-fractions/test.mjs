@@ -110,3 +110,22 @@ p.run=restored;
 const state=fresh(),copy=JSON.parse(JSON.stringify(backup([p])));
 assert.equal(merge(state,copy),1);assert.deepEqual(state.profiles[0],copy.profiles[0]);assert.equal(merge(state,copy),0);
 console.log(total+' exercices générés vérifiés · cas de référence, formes imposées, tentatives, remédiation et sauvegarde.');
+
+for(const mode of ['libre','ultime']){
+ for(const [level,inputs] of [[3,[['5',true],['5/1',true],['4',false],['1/0',false]]],
+                              [6,[['5',false],['5/1',true],['4',false],['1/0',false]]]]){
+  const values=[0,0,0,.3];
+  const q=generate('diviser',level,1,{blind:mode==='ultime'},()=>values.shift()??0);
+  assert.equal(q.math,'1/5');
+  assert.equal(q.prompt,level===6?'Écris l’inverse sous forme de fraction.':'Écris l’inverse de la fraction.');
+  for(const [answer,ok] of inputs){
+   const p=profile('Inverse');
+   const r=createRun(mode,'diviser',level,[{activity:'diviser',level,steps:[q]}]);
+   r.draft.answer=answer;assert.ok(submit(p,r));
+   assert.equal(r.draft.result.ok,ok);
+   assert.equal(r.draft.done,ok||mode==='ultime');
+  }
+  if(level===3)assert.ok(grade({...q,form:'fraction'},'5').ok);
+ }
+}
+console.log('Inverse de 1/5 : valeur et forme vérifiées dans les deux modes.');

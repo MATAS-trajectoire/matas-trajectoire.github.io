@@ -72,7 +72,9 @@ export function grade(q,given){
  if(q.form==='reduced'&&(parsed.form!=='fraction'||pgdc(...parsed.value)!==1n)){
   return fail(q,'equivalent','La valeur est correcte. Écris-la sous forme de fraction irréductible, avec /1 si nécessaire.');
  }
- if(q.form==='fraction'&&parsed.form!=='fraction'||q.form==='integer'&&parsed.form!=='integer'||
+ // Les anciennes séries sauvegardées imposaient la forme même sous la consigne générale.
+ const fractionRequired=q.form==='fraction'&&!(q.skill==='inverse'&&q.prompt==='Écris l’inverse de la fraction.');
+ if(fractionRequired&&parsed.form!=='fraction'||q.form==='integer'&&parsed.form!=='integer'||
   q.form==='decimal'&&!['integer','decimal'].includes(parsed.form)||q.form==='percent'&&parsed.form!=='percent')
   return fail(q,'format','La valeur est correcte. Respecte l’écriture demandée dans la consigne.');
  return success;

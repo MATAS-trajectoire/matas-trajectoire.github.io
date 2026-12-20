@@ -204,7 +204,9 @@ function arithmetic(activity,level,index,options,random,{d,n,integer,pick,negati
   if(index%2)b=[integer(2,5),1];else a=[integer(2,5),1];
  }
  if(op===div&&level>=3&&variant%5===1){
-  return question(activity,'inverse','Écris l’inverse de la fraction.',{...value(inverse(b),'fraction'),math:fraction(b),operation:op,
+  const fractionRequired=level>=6;
+  const prompt=fractionRequired?'Écris l’inverse sous forme de fraction.':'Écris l’inverse de la fraction.';
+  return question(activity,'inverse',prompt,{...value(inverse(b),fractionRequired?'fraction':'value'),math:fraction(b),operation:op,
    explanation:'Échange les deux termes de cette fraction non nulle. Le produit de la fraction et de son inverse vaut 1.'});
  }
  if(level>=8&&variant%3===0){
