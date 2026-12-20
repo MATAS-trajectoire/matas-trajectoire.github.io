@@ -96,6 +96,16 @@ assert.equal(reviewTasks.length,5);
 const rev=createRun('review','oeil',1,reviewTasks,{reviewKey:'lecture'});
 for(let i=0;i<5;i++){assert.equal(silent(rev),i>=2);rev.draft.answer=solution(reviewTasks[i].steps[0]);assert.ok(submit(p,rev));advance(p,rev);}
 assert.ok(!p.pending.lecture);
+const paint=generate('peintre',4,0,{type:'quadrillage'},random);
+const painting=createRun('ultime','peintre',4,[{level:4,steps:[paint]}]);
+painting.draft.answer={cut:paint.fig.d,picked:[]};
+assert.ok(submit(p,painting));
+assert.equal(painting.results[0].fig.n,6);
+const plot={...generate('peintre',6,1,{type:'droite'},random),answer:5};
+const plotting=createRun('ultime','peintre',6,[{level:6,steps:[plot]}]);
+plotting.draft.answer=1;
+assert.ok(submit(p,plotting));
+assert.equal(plotting.results[0].fig.n,5);
 p.run=restored;
 const state=fresh(),copy=JSON.parse(JSON.stringify(backup([p])));
 assert.equal(merge(state,copy),1);assert.deepEqual(state.profiles[0],copy.profiles[0]);assert.equal(merge(state,copy),0);

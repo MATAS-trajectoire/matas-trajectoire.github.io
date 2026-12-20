@@ -123,7 +123,7 @@ export function remediation(problem){
  const level=problem.skill==='equivalent'?Math.max(4,problem.level):problem.skill==='ppmc'?Math.max(4,problem.level):problem.level;
  for(let i=0;i<80&&tasks.length<5;i++){
   const blind=tasks.length>=2;
-  const q=generate(activity,level,i,{blind,variant,conversion:problem.conversion,type:problem.representation,operations:problem.operation?[problem.operation]:undefined});
+  const q=generate(activity,level,i,{blind,variant,conversion:problem.conversion?.split(' + ')[0],type:problem.representation,operations:problem.operation?[problem.operation]:undefined});
   const id=JSON.stringify([q.prompt,q.math,q.story,q.fig,q.answer]);
   if(used.has(id)||JSON.stringify([q.prompt,q.math,q.story,q.fig])===JSON.stringify(problem.context))continue;
   used.add(id);tasks.push({id,activity,level,steps:[q]});

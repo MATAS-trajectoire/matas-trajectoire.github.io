@@ -21,7 +21,8 @@ export function submit(profile,r){
  const metadata={activity:q.activity,level:r.tasks[r.index].level,skill:q.skill,representation:q.representation,
   conversion:q.conversion,operation:q.operation,format:q.kind,context:[q.prompt,q.math,q.story,q.fig],
   source:[q.prompt,q.math,q.story].filter(Boolean).join(' · '),answer:describe(q,a),expected:expected(q),
-  explanation:explain(q,result),fig:q.fig,bands:q.bands,problems:result.problems};
+  explanation:explain(q,result),fig:q.fig&&['paint','plot'].includes(q.kind)?{...q.fig,n:q.answer}:q.fig,
+  bands:q.bands,problems:result.problems};
  if(!result.ok)for(const skill of result.problems){
   const old=profile.pending[skill];
   profile.pending[skill]={...metadata,skill,times:(old?.times??0)+1};
