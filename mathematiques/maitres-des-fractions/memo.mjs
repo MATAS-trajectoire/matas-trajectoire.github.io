@@ -1,0 +1,21 @@
+export const notes=[
+ ['termes','Numérateur et dénominateur','Le dénominateur compte les parts égales dans une unité. Le numérateur compte les parts prises.','3/8','Vérifie que le nombre total de parts est écrit sous la barre.'],
+ ['lecture','Représenter une fraction','Les parts d’une même unité ont la même aire ou le même poids.','3/8','Dans une collection de huit objets, trois objets représentent 3/8.'],
+ ['construction','Plusieurs unités et droite graduée','Garde le même découpage d’une unité à l’autre.','7/4 = 1 + 3/4','Sur une droite, chaque unité est composée de quatre intervalles égaux.'],
+ ['equivalence','Fractions équivalentes','Multiplie ou divise les deux termes par le même entier positif.','2/3 = 4/6 = 8/12','Compare les produits croisés ou les surfaces colorées.'],
+ ['amplification','Amplification','Multiplie les deux termes par le même facteur.','3/5 = 12/20','Une multiplication du seul dénominateur change la valeur.'],
+ ['simplification','Simplification','Divise chacun des termes par un même diviseur commun.','36/48 = 6/8','6/8 est une simplification valide. On peut poursuivre jusqu’à 3/4.'],
+ ['irreductible','Fraction irréductible et PGDC','Divise les deux termes par leur PGDC pour obtenir la forme irréductible.','48/72 = 2/3','PGDC(48 ; 72) = 24. Le PGDC des termes de la fraction finale vaut 1.'],
+ ['comparaison','Comparaison','Compare des parts de même taille ou utilise une fraction repère.','3/4 = 6/8 > 5/8','Compare d’abord à 0, 1/2 ou 1 si cela suffit.'],
+ ['decimaux','Écriture décimale','Lis la fraction comme une division.','3/8 = 375/1000 = 0,375','Un dénominateur 1000 donne des millièmes.'],
+ ['pourcentages','Pourcentages','Un pourcentage exprime une quantité en centièmes.','3/4 = 0,75 = 75 %','Divise la part du pourcentage par 100 pour retrouver la valeur décimale.'],
+ ['arrondi','Décimales périodiques','Les chiffres entre parenthèses se répètent indéfiniment.','1/6 = 0,1(6) ≈ 0,17','Au centième, observe le chiffre des millièmes.'],
+ ['ppmc','Dénominateur commun et PPMC','Le PPMC des dénominateurs est le plus petit dénominateur commun.','1/4 = 3/12 et 1/6 = 2/12','24 est aussi un dénominateur commun de 4 et 6.'],
+ ['addition','Addition','Mets au même dénominateur puis additionne les numérateurs.','1/2 + 1/4 = 2/4 + 1/4 = 3/4','Les dénominateurs indiquent la taille des parts.'],
+ ['soustraction','Soustraction','Mets au même dénominateur puis soustrais les numérateurs.','5/6 − 1/3 = 5/6 − 2/6 = 3/6','Simplifie si une fraction irréductible est demandée.'],
+ ['multiplication','Multiplication','Multiplie les numérateurs entre eux et les dénominateurs entre eux.','2/3 × 3/4 = 6/12 = 1/2','Tu peux simplifier entre un numérateur et un dénominateur.'],
+ ['division','Division et inverse','Divise en multipliant par l’inverse du diviseur.','3/4 ÷ 1/4 = 3','Dans trois quarts, il y a trois fois un quart. Zéro n’a pas d’inverse.'],
+ ['priorites','Priorités opératoires','Calcule les parenthèses, puis les produits et quotients, puis les sommes et différences.','1/2 + 3/4 × 2/3 = 1/2 + 1/2 = 1','Identifie l’opération prioritaire avant de commencer.'],
+ ['quantite','Fraction d’une quantité','Divise la quantité totale par le dénominateur et multiplie par le numérateur.','3/8 de 24 = 24 ÷ 8 × 3 = 9','Vérifie que la partie est plus petite que le tout si la fraction est inférieure à 1.'],
+ ['probleme','Résolution de problèmes','Repère la quantité de référence et la quantité demandée.','80 CHF avec un rabais de 25 % → 60 CHF','Le rabais vaut 20 CHF. Le prix final vaut 80 − 20 = 60 CHF.']
+];
