@@ -58,6 +58,36 @@ function manipulation(m){
  return {...base,kind:'write',answer:[m.answer]};
 }
 const buildSentences=corpus.filter(p=>p.id.startsWith('p')&&p.level>=2&&p.groups.every(g=>g.parent===null)&&p.groups[0].role!=='i'&&p.groups[1]?.role==='v'&&p.groups.length>=3).slice(0,48);
+const verbClues = {
+ roule:'rouler', 's’envolent':'s’envoler', progresse:'progresser', redémarre:'redémarrer',
+ tremble:'trembler', hésite:'hésiter', patientent:'patienter', vibre:'vibrer', glisse:'glisser',
+ 's’éteignent':'s’éteindre', aboie:'aboyer', applaudit:'applaudir', sourit:'sourire',
+ avancent:'avancer', grince:'grincer', discutent:'discuter', répète:'répéter', approche:'approcher',
+ tombent:'tomber', 'se sont retrouvées':'se retrouver', 'a sursauté':'sursauter', 'est repartie':'repartir',
+ 'se saluent':'se saluer', craque:'craquer', grincent:'grincer', moutonnent:'moutonner',
+ cogne:'cogner', fond:'fondre', grandissent:'grandir',
+};
+const pastClues = new Set(['se sont retrouvées','a sursauté','est repartie']);
+
+export function ultimateBuilderClues(q){
+ const options=q.options;
+ if(options.length===2){
+  const [[,subject],[,verb]]=options;
+  return {subject,infinitive:verbClues[verb],tense:pastClues.has(verb)?'passé composé':'présent'};
+ }
+ // Seed the display order from the existing task ID so old and new saves need no changes.
+ let seed=0;
+ for(const char of q.id)seed=(Math.imul(seed,31)+char.codePointAt(0))>>>0;
+ const cards=shuffle(options,()=>{
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  return seed/2**32;
+ });
+ if(cards.every((card,i)=>card===options[i])||cards.every((card,i)=>card===options[options.length-1-i])){
+  return {cards:[...options.slice(1),options[0]]};
+ }
+ return {cards};
+}
+
 function build(p,variant){
  const base={id:p.id+':build:'+variant,skill:'construction',tracks:p.groups.filter(g=>g.role!=='v').map(g=>g.role),hint:'Vérifie dans quel ordre les groupes sont demandés. Relis la phrase à voix basse.',explanation:'Une construction possible · '+p.text,displayAnswer:p.text,prompt:'Assemble les groupes dans cet ordre.'};
  const structure=p.groups.map(g=>g.role==='v'?'verbe':name(g.role)).join(' + ');

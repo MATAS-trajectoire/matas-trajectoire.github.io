@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {corpus,contrasts,lookup,surface,functions} from './corpus.mjs';
-import {activities,catalog,grade,normalize,createSeries,reviewPool} from './engine.mjs';
+import {activities,catalog,grade,normalize,createSeries,reviewPool,ultimateBuilderClues} from './engine.mjs';
 import {transformations} from './transformations.mjs';
 import {createRun,submit,advance} from './session.mjs';
 import {fresh,profile,backup,merge,read,write} from './storage.mjs';
@@ -24,6 +24,23 @@ for(const name of Object.keys(activities))for(let level=1;level<=6;level++){
   assert.ok(grade(q,q.kind==='write'?q.answer[0]:q.answer).ok,q.id);
   if(q.options&&q.kind!=='write')for(const id of Array.isArray(q.answer)?q.answer:[q.answer])assert.ok(q.options.some(pair=>pair[0]===id),q.id);
  }
+}
+const ultimateBuild = catalog('batisseur',1,true);
+for(const {steps:[q]} of ultimateBuild){
+ const clues=ultimateBuilderClues(q);
+ assert.equal(clues.subject,q.options[0][1]);
+ assert.ok(clues.infinitive);
+ assert.notEqual(clues.infinitive,q.options[1][1]);
+ assert.equal(grade(q,q.answer[0]).ok,true);
+ assert.equal(grade(q,clues.subject+' '+clues.infinitive).ok,false);
+}
+for(let level=2;level<=6;level++)for(const {steps:[q]} of catalog('batisseur',level,true)){
+ const values=ultimateBuilderClues(q).cards.map(([id])=>id);
+ const expected=q.options.map(([id])=>id);
+ assert.notDeepEqual(values,expected);
+ assert.notDeepEqual(values,[...expected].reverse());
+ assert.deepEqual([...values].sort(),[...expected].sort());
+ assert.deepEqual(ultimateBuilderClues(JSON.parse(JSON.stringify(q))).cards.map(([id])=>id),values);
 }
 const q=catalog('tri',2).flatMap(t=>t.steps).find(q=>q.answer==='d');
 const tasks=[{id:q.id,activity:'tri',steps:[q]}];

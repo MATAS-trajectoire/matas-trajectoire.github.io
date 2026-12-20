@@ -1,5 +1,5 @@
 import {lookup,functions,levels,levelFocus,surface} from './corpus.mjs';
-import {activities,catalog,createSeries,name,correction,reviewPool,difficultyLabel,shuffle} from './engine.mjs';
+import {activities,catalog,createSeries,name,correction,reviewPool,difficultyLabel,shuffle,ultimateBuilderClues} from './engine.mjs';
 import {read,write,profile,backup,merge} from './storage.mjs';
 import {createRun,submit,advance,silent,stats} from './session.mjs';
 import {cap} from './transformations.mjs';
@@ -93,7 +93,11 @@ function exercise(){
   if(q.kind==='order')body+='<div class="row assembly" aria-label="Ta construction">'+(selection.length?selection.map((id,i)=>'<span class="assembled">'+action(esc(q.options.find(item=>item[0]===id)?.[1]),'remove','', 'data-value="'+i+'" '+(d.done?'disabled':'aria-label="Retirer '+esc(q.options.find(item=>item[0]===id)?.[1])+'"'))+
    (!d.done&&i>0?action('←','move-back','quiet','data-value="'+i+'" aria-label="Avancer '+esc(q.options.find(item=>item[0]===id)?.[1])+'"'):'')+'</span>').join(''):'<span>Ta phrase se construit ici.</span>')+'</div>';
   if(q.kind==='write'||q.kind==='manual'){
-   if(q.options)body+='<div class="row">'+q.options.slice().reverse().map(([,word])=>'<span class="card">'+esc(word)+'</span>').join('')+'</div>';
+   if(q.options){
+    const clues=r.mode==='ultime'&&t.activity==='batisseur'?ultimateBuilderClues(q):{cards:q.options.slice().reverse()};
+    if(clues.cards)body+='<div class="row">'+clues.cards.map(([,word])=>'<span class="card">'+esc(word)+'</span>').join('')+'</div>';
+    else body+='<p>Utilise le sujet et conjugue le verbe au '+esc(clues.tense)+'.</p><dl class="builder-clues"><dt>Sujet</dt><dd>'+esc(clues.subject)+'</dd><dt>Verbe à l’infinitif</dt><dd>'+esc(clues.infinitive)+'</dd></dl>';
+   }
    body+='<label>Ta réponse<textarea class="answer-input" rows="2" '+(d.done?'readonly':'')+'>'+esc(d.answer)+'</textarea></label>';
   }else{
    body+='<div class="row tokens">'+shownOptions.map(([id,label],i)=>{
