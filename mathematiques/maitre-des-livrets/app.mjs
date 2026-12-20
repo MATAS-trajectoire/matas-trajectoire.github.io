@@ -1,4 +1,4 @@
-import {activities,tables,operations,views,levels,foundations,middle,challenges,fact,family,strategies,strategy,expected} from './maths.mjs';
+import {activities,tables,operations,views,levels,foundations,middle,challenges,fact,family,strategies,strategy,expected,explanation,isWrittenProduction} from './maths.mjs';
 import {generateSeries,progression,stageTables,diagnostic,memoryDeck,targeted,fromFact} from './generator.mjs';
 import {statuses,stats,mastery,history,daily,reviewLabel,remedy,createRun,current,silent,submit,saveFirstLocks,advance,memoryFlip} from './progression.mjs';
 import {profile,read,write,backup,merge} from './storage.mjs';
@@ -211,8 +211,8 @@ function exercise(){
  const r=run();if(r.mode==='memory')return memory();
  const q=current(r),d=r.draft,quiet=silent(r);
  const label=r.mode==='review'?(r.index<3?'Je m’entraîne':'Je vérifie'):(modes[r.mode]??title(r.activity));
- const explanation=d.done?'<div role="status" class="feedback '+(quiet?'neutral':d.result.ok?'good':'warn')+'">'+
- (quiet?'Réponse enregistrée.':'<strong>'+(d.result.ok?'✓ Bien joué !':'À retravailler')+'</strong><p>'+esc(q.detail??expected(q))+'</p>')+'</div>':
+ const feedback=d.done?'<div role="status" class="feedback '+(quiet?'neutral':d.result.ok?'good':'warn')+'">'+
+ (quiet?'Réponse enregistrée.':'<strong>'+(d.result.ok?'✓ Bien joué !':'À retravailler')+'</strong><p>'+esc(explanation(q)??expected(q))+'</p>')+'</div>':
  d.tries&&!quiet?info(q.hint??'Vérifie ton calcul.','warn'):'';
  const triangle=q.triangle?'<div class="triangle" aria-label="Famille multiplicative">'+q.triangle.map((n,i)=>'<span class="node node'+i+'">'+esc(n??'?')+'</span>').join('')+'</div>':'';
  const allowHelp=!quiet&&r.help!==false;
@@ -224,7 +224,7 @@ function exercise(){
  (!d.done?'<div class="row">'+(q.kind!=='choice'?'<button class="primary">Valider</button>':'')+
  (q.kind==='multi'?btn('Effacer','clear','quiet'):'')+(r.mode==='diagnostic'?btn('Je ne sais pas','unknown','quiet'):'')+'</div>':'')+'</form>'+
  (!d.done&&!quiet?'<p class="crumb">'+(2-d.tries)+' tentative'+(d.tries?'':'s')+' disponible'+(d.tries?'':'s')+'</p>':'')+
- '<div class="feedback-space">'+explanation+'</div>'+
+ '<div class="feedback-space">' + feedback+'</div>'+
  (d.done?btn(r.index===r.tasks.length-1?'Voir mon bilan':'Continuer','next','primary'):'')+
  (allowHelp&&!d.done?'<details id="help" '+(d.helpOpen?'open':'')+'><summary>Explique-moi</summary><p>'+esc(q.hint)+'</p>'+
  (q.a&&q.b?'<p>Sur un autre calcul · '+esc(strategy(q.a,q.b===3?4:3).detail)+'</p>':'')+'</details>':'')+'</section>';
@@ -234,6 +234,7 @@ function balance(){
  if(r.mode==='memory')return hero('Memory terminé !')+'<section class="panel"><p class="score">'+r.memory.found.length/2+' paires</p><p>'+r.memory.moves+
   ' associations essayées. Le Memory entraîne la mémorisation des liens entre opérations et résultats.</p></section>'+nav();
  const count=s=>r.results.filter(x=>x.status===s).length,auto=count('auto');
+ const written=r.results.filter(isWrittenProduction);
  const diagnosticStats=r.mode==='diagnostic'?'<h2>Repères par livret</h2><dl>'+tables.map(t=>{
   const entries=r.results.filter(x=>x.table===t),written=entries.filter(x=>x.status==='auto').length;
   return '<dt>Livret '+t+'</dt><dd>'+written+' / '+entries.length+' · '+(entries.length<2?'Peu évalué':written===entries.length?'Réussites sur les calculs testés':'À consolider')+'</dd>';
@@ -244,10 +245,10 @@ function balance(){
  return hero(r.mode==='diagnostic'?'Bilan du diagnostic':r.mode==='ultime'?'Épreuve terminée !':'Session terminée !')+
  '<section class="panel"><h2>Réussites autonomes</h2><p class="score">'+auto+' / '+r.results.length+'</p>'+chrono+
  '<dl>'+Object.entries(stats).map(([k,v])=>'<dt>'+esc(v)+'</dt><dd>'+count(k)+'</dd>').join('')+'</dl>'+
- '<p>Production écrite · '+r.results.filter(x=>x.format==='text'&&x.status==='auto').length+' / '+r.results.filter(x=>x.format==='text').length+
+ '<p>Production écrite · '+written.filter(x=>x.status==='auto').length+' / '+written.length+
  ' · Reconnaissance par QCM · '+r.results.filter(x=>x.format==='choice'&&x.status==='auto').length+' / '+r.results.filter(x=>x.format==='choice').length+'</p>'+
  (r.mode==='parcours'?'<p>'+(auto/r.results.length>=.8?'Niveau validé.':'Tu peux refaire ce niveau.')+'</p>':'')+diagnosticStats+'</section>'+
- '<section class="panel"><h2>Retour sur tes réponses</h2>'+r.results.map(x=>'<article class="card"><h3>'+esc(x.calc||x.q.prompt)+'</h3><p class="feedback '+(x.status==='fail'||x.status==='unknown'?'warn':'good')+'">Ta réponse · '+esc(x.given)+'</p><p>Attendu · '+esc(x.expected)+'</p><p>'+esc(x.detail)+'</p></article>').join('')+'</section>'+
+ '<section class="panel"><h2>Retour sur tes réponses</h2>'+r.results.map(x=>'<article class="card"><h3>'+esc(x.calc||x.q.prompt)+'</h3><p class="feedback '+(x.status==='fail'||x.status==='unknown'?'warn':'good')+'">Ta réponse · '+esc(x.given)+'</p><p>Attendu · '+esc(x.expected)+'</p><p>'+esc(explanation(x.q,x.detail))+'</p></article>').join('')+'</section>'+
  '<div class="row">'+btn('Mes progrès','progress')+btn('Ma revanche','review','teal',problems().length?'':'disabled')+'</div>'+nav();
 }
 function review(){

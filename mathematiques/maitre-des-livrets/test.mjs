@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {tables,pairs,fact,forms,family,familyFacts,distractors,factorizations,products,common,grade,strategy} from './maths.mjs';
+import {tables,pairs,fact,forms,family,familyFacts,distractors,factorizations,products,common,grade,strategy,explanation,isWrittenProduction} from './maths.mjs';
 import {generateSeries,diagnostic,memoryDeck,progression,makeQuestion,stageTables} from './generator.mjs';
 import {advance,createRun,submit,saveFirstLocks,mastery,history,daily,memoryFlip} from './progression.mjs';
 import {profile,backup,merge,fresh,read,write} from './storage.mjs';
@@ -123,3 +123,18 @@ let saved='';const storage={setItem:(_,value)=>{saved=value;},getItem:()=>saved}
 write(storage,data);assert.deepEqual(read(storage),JSON.parse(JSON.stringify(data)));
 console.log(pairs.length+' produits ordonnés, '+ids.size+' formes exactes, '+count+' questions générées, 64 configurations Memory.');
 console.log('Familles, paires, reprise, deux tentatives, progression, remédiation espacée et import vérifiés.');
+
+const detectorExamples=[
+ ['ml','132 ÷ 11 = 12'],['mr','132 ÷ 12 = 11'],['mp','12 × 11 = 132'],
+ ['dn','12 × 11 = 132'],['dd','132 ÷ 11 = 12'],['dq','132 ÷ 12 = 11']
+];
+for(const [form,calculation] of detectorExamples){
+ const q={...fact(12,11,form),activity:'detecteur'};
+ assert.ok(explanation(q,'Ancienne correction').endsWith(calculation+'.'));
+ assert.equal(explanation({...q,activity:'mixte'},'Original'),'Original');
+}
+const savedBuilder=[{activity:'batisseur',format:'factors',status:'auto'},{activity:'batisseur',format:'factors',status:'retry'},{activity:'batisseur',format:'factors',status:'help'},{activity:'duel',format:'choice',status:'auto'}];
+const snapshot=JSON.stringify(savedBuilder);
+assert.equal(savedBuilder.filter(isWrittenProduction).length,3);
+assert.equal(savedBuilder.filter(x=>isWrittenProduction(x)&&x.status==='auto').length,1);
+assert.equal(JSON.stringify(savedBuilder),snapshot);

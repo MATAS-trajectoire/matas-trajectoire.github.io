@@ -52,6 +52,23 @@ export function fact(a,b,form='mul',table=a){
  const view=form==='mul'?'mul':form==='div'?'div':['ml','mr'].includes(form)?'factor':'other';
  return {id:form+':'+a+':'+b,a,b,table,form,view,group:family(a,b),calc:calc[form],answer:answers[form],hint,detail,kind:'text',prompt:'Trouve le nombre qui manque.'};
 }
+export function explanation(q, fallback=q.detail){
+ if(q.activity!=='detecteur')return fallback;
+ const {a,b,form}=q,p=a*b;
+ switch(form){
+ case 'ml':case 'mr':{
+  const [known,missing]=form==='ml'?[b,a]:[a,b];
+  return `Pour trouver le facteur manquant, divise le produit par le facteur connu : ${p} ÷ ${known} = ${missing}.`;
+ }
+ case 'mp':return `Pour trouver le produit manquant, multiplie les deux facteurs : ${a} × ${b} = ${p}.`;
+ case 'dn':return `Pour trouver le dividende manquant, multiplie le diviseur par le quotient : ${a} × ${b} = ${p}.`;
+ case 'dd':return `Pour trouver le diviseur manquant, divise le dividende par le quotient : ${p} ÷ ${b} = ${a}.`;
+ case 'div':case 'dq':return `Pour trouver le quotient manquant, divise le dividende par le diviseur : ${p} ÷ ${a} = ${b}.`;
+ default:return fallback;
+ }
+}
+export const isWrittenProduction=result=>result.format==='text'||result.activity==='batisseur'&&result.format==='factors';
+
 export function distractors(q,rng){
  const {a,b,answer}=q;
  const candidates=['mul','mp','dn'].includes(q.form)?
