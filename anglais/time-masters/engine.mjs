@@ -125,20 +125,21 @@ export function questions(id, config={}){
  else if(id==='time'||id==='magic')items=(id==='time'?compare:magic).map(([source,yes,...no])=>({source,prompt:id==='time'?'Choisis le temps qui convient à la situation.':'Complète avec le marqueur qui convient.',fields:[id==='magic'&&config.written?field('Marqueur',yes):choice('Réponse',yes,no)],hint:id==='time'?'Cherche si le contexte situe l’action dans une période terminée ou la relie au présent.':'Repère un point de départ, une durée ou un indice sur le moment de l’action.',explain:source.replace('___',yes),skill:id==='magic'?'marker':'tense',timeline:id==='time'}));
  else if(id==='pastRepair'||id==='perfectRepair')items=repairQuestions(id);
  else if(id==='transform'||id==='ever')items=transformers.filter((_,i)=>id==='transform'?i<5:i>=5).map(([source,prompt,expected,skill,explain],i)=>({source,prompt,fields:[field('Phrase complète',expected)],tokens:id==='ever'&&!config.written&&i%2===0?shuffle(expected.split(' ')):null,hint:skill==='be'?'Regarde si be doit changer de place ou de forme.':'Repère le sujet, puis place l’auxiliaire et le verbe principal.',explain,skill}));
- else if(id==='quick')items=interviews.filter(x=>!config.tense||(config.tense==='perfect')===['have','has'].includes(x[3])).map(([context,source,pronoun,aux,yes])=>{
+ else if(id==='quick')items=interviews.filter(x=>!config.tense||(config.tense==='perfect')===['have','has'].includes(x[3])).map(([context,source,pronoun,aux,yes,pronounContext])=>{
+  const speaker=pronoun==='I'?'Réponds pour toi seul.':pronoun==='we'?'Réponds pour ton groupe.':'';
+  const interview=!config.quick||config.quick==='interview';
+  const scene=[pronounContext,interview?context:speaker].filter(Boolean).join(' ');
   const expected=yes?`Yes, ${pronoun} ${aux}.`:`No, ${pronoun} ${negative[aux]}.`;
   const otherPronoun=pronoun==='they'?'she':'they';
   const other=[yes?`Yes, ${otherPronoun} ${aux}.`:`No, ${otherPronoun} ${negative[aux]}.`,yes?`Yes, ${pronoun} can.`:`No, ${pronoun} can't.`,yes?`No, ${pronoun} ${negative[aux]}.`:`Yes, ${pronoun} ${aux}.`];
   if(config.quick==='guided'){
    const expectedAux=yes?aux:negative[aux];
    const pronouns=['I','you','he','she','it','we','they'];
-   return {context,source,prompt:`Complète la réponse brève · ${yes?'Yes':'No'}, ___ ___.`,fields:[
+   return {context:scene,source,prompt:`Complète la réponse brève · ${yes?'Yes':'No'}, ___ ___.`,fields:[
     choice('Pronom',pronoun,shuffle(pronouns.filter(p=>p!==pronoun)).slice(0,3)),
     choice('Auxiliaire',expectedAux,shuffle(['did','was','were','has','have'].map(a=>yes?a:negative[a]).filter(a=>a!==expectedAux)).slice(0,3))
    ],hint:'Retrouve la personne qui répond et l’auxiliaire de la question.',skill:'short',explain:expected};
   }
-  const interview=!config.quick||config.quick==='interview';
-  const scene=interview?context:pronoun==='I'?'Réponds pour toi seul.':pronoun==='we'?'Réponds pour ton groupe.':'';
   return {context:scene,source,prompt:interview?'Donne la réponse brève d’après la situation.':`Donne la réponse brève ${yes?'affirmative':'négative'}.`,fields:[config.written||config.quick==='written'?field('Réponse brève',expected):choice('Réponse brève',expected,other)],hint:'Repère à qui la question s’adresse et reprends son auxiliaire.',skill:'short',explain:`Dans ce contexte, réponds avec ${pronoun} et l’auxiliaire ${aux}. ${expected}`};
  });
  else items=[];

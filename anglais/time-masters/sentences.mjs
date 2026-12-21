@@ -98,16 +98,16 @@ export const perfectRepair = [
  ['I have known him since October.',null,null,'repair','Since introduit octobre, le point de départ.']
 ];
 export const interviews = [
- ['Maya has finished the poster.','Has Maya finished the poster?','she','has',true],
- ['Noah missed the bus this morning.','Did Noah catch the bus this morning?','he','did',false],
+ ['Maya has finished the poster.','Has Maya finished the poster?','she','has',true, 'Maya est la sœur de Lina.'],
+ ['Noah missed the bus this morning.','Did Noah catch the bus this morning?','he','did',false, 'Noah est le frère de Mila.'],
  ['Lina and Sam were at the gym at six.','Were Lina and Sam at the gym at six?','they','were',true],
- ['Alex’s first climbing lesson is tomorrow.','Has Alex tried climbing yet?', 'he','has',false],
+ ['Alex’s first climbing lesson is tomorrow.','Has Alex tried climbing yet?', 'he','has',false, 'Alex est le frère de Zoé.'],
  ['Tu parles pour toi et ton équipe. Vous avez terminé le projet.','Have you finished the project?','we','have',true],
  ['Tu réponds pour toi seul. Tu as trouvé ton sac hier.','Did you find your bag yesterday?','I','did',true],
  ['La porte était fermée à midi.','Was the door open at noon?','it','was',false],
  ['Tu réponds pour toi seul. Tu n’as jamais voyagé en avion.','Have you ever flown?','I','have',false],
- ['Eli was on the school bus at eight.','Was Eli on the school bus at eight?','he','was',true],
- ['Mila was in Renens all day yesterday.','Was Mila in Geneva yesterday?','she','was',false],
+ ['Eli was on the school bus at eight.','Was Eli on the school bus at eight?','he','was',true, 'Eli est le frère de Nora.'],
+ ['Mila was in Renens all day yesterday.','Was Mila in Geneva yesterday?','she','was',false, 'Mila est la sœur de Noah.'],
  ['Nora and Zoé have not found a drummer yet.','Have Nora and Zoé found a drummer yet?','they','have',false],
  ['Tu réponds pour ton groupe. Vous n’étiez pas au parc dimanche.','Were you at the park on Sunday?','we','were',false]
 ];

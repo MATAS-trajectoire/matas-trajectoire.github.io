@@ -61,6 +61,22 @@ assert.deepEqual(grade(build,['has','did']).issues,['participle']);
 const reply=questions('quick',{written:true}).find(q=>q.source==='Have you finished the project?');
 assert.equal(grade(reply,['Yes, we have.']).ok,true);
 assert.deepEqual(grade(reply,['Yes, you have.']).issues,['short-pronoun']);
+// The prompt must identify the intended pronoun without giving away yes/no
+// outside the interview. Keep the same evidence in silent assessments.
+for(const quick of [undefined,'interview','guided','recognition','written']){
+ const items=questions('quick',{quick,written:quick==='written'});
+ const names=['Maya','Noah','Alex','Eli','Mila'];
+ for(const name of names){
+  const item=items.find(q=>q.source.split(' ')[1]===name);
+  assert.ok(item?.context.startsWith(name+' est '),`${quick}: ${name} needs pronoun context`);
+ }
+ const eli=items.find(q=>q.source==='Was Eli on the school bus at eight?');
+ assert.equal(grade(eli,quick==='guided'?['he','was']:['Yes, he was.']).ok,true);
+ assert.equal(grade(eli,quick==='guided'?['she','was']:['Yes, she was.']).ok,false);
+ if(quick&&quick!=='interview')assert.equal(eli.context,'Eli est le frère de Nora.');
+ else assert.match(eli.context,/Eli was on the school bus at eight\./);
+}
+
 for(const q of questions('story').filter(q=>q.verb==='be')){
  assert.ok(grade(q,q.fields.map(f=>f.valid[0])).ok);
  assert.equal(grade(q,[q.fields[0].valid[0]==='was'?'were':'was']).ok,false);
