@@ -33,9 +33,24 @@ export const match=(given,expected)=>normal(given)===normal(expected)||normal(gi
 const f=(label,valid,options)=>({label,valid:Array.isArray(valid)?valid:[valid],...(options?{options}:{})});
 const choice=(label,valid,wrong)=>{
  const answers=Array.isArray(valid)?valid:[valid];
- const options=shuffle([answers[0],...new Set(wrong.filter(x=>x&&!answers.some(a=>match(x,a))))]);
+ const distinct=[];
+ for(const x of wrong){
+  if(x&&!answers.some(a=>match(x,a)||match(a,x))&&!distinct.some(a=>match(x,a)||match(a,x)))distinct.push(x);
+ }
+ const options=shuffle([answers[0],...distinct]);
  return f(label,answers,options);
 };
+function translationDistractors(v){
+ const parts=s=>String(s).split(/\s*[,;/]\s*/).map(normal);
+ const used=parts(v.fr), out=[];
+ for(const o of shuffle(verbs.filter(o=>o.id!==v.id))){
+  const p=parts(o.fr);
+  if(p.some(x=>used.includes(x))||out.some(x=>match(x,o.fr)||match(o.fr,x)))continue;
+  out.push(o.fr);used.push(...p);
+  if(out.length===4)break;
+ }
+ return out;
+}
 const q=(activity,verb,source,prompt,fields,explain,extra={})=>({id:activity+':'+verb+':'+source+':'+prompt,activity,verb,source,prompt,fields,explain,...extra});
 const variant=c=>c.variant?{...byId[c.id],...byId[c.id].variants[0]}:byId[c.id];
 const sentence=(c,time,aux=c.aux[0])=>{
@@ -101,7 +116,7 @@ export function questions(id,config={}){
  if(['praesens','aux','perfekt','klammer','maschine','detektiv','partikel'].includes(id))list=contextual(id,only);
  if(['sammler','formen','partizip','familien','praesens','partikel'].includes(id)){
   list.push(...selected.flatMap(v=>{
-   if(id==='sammler')return q(id,v.id,v.id,'Retrouve le sens français.',[choice('Traduction',v.fr,shuffle(verbs.filter(o=>o.id!==v.id)).slice(0,4).map(o=>o.fr))],traces(v));
+   if(id==='sammler')return q(id,v.id,v.id,'Retrouve le sens français.',[choice('Traduction',v.fr,translationDistractors(v))],traces(v));
    if(id==='formen')return q(id,v.id,v.id,'Écris les formes avec er.',[f('Präteritum',displayForm(v,'past',2)),f('Partizip II',v.part)],traces(v));
    if(id==='partizip')return q(id,v.id,v.id,'Écris le Partizip II.',[f('Partizip II',v.part)],traces(v));
    if(id==='familien')return q(id,v.id,traces(v),'Choisis la famille de conjugaison.',[choice('Famille',labels[v.type],Object.values(labels))],v.id+' · '+labels[v.type]);
