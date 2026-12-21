@@ -53,7 +53,9 @@ export function fact(a,b,form='mul',table=a){
  return {id:form+':'+a+':'+b,a,b,table,form,view,group:family(a,b),calc:calc[form],answer:answers[form],hint,detail,kind:'text',prompt:'Trouve le nombre qui manque.'};
 }
 export function explanation(q, fallback=q.detail){
- if(q.activity!=='detecteur')return fallback;
+ // Dans une série mixte, les calculs à trou gardent l’activité « mixte ».
+ // Les divisions ordinaires et les multiplications gardent leur correction habituelle.
+ if(q.activity!=='detecteur'&&!(q.activity==='mixte'&&['ml','mr','mp','dn','dd','dq'].includes(q.form)))return fallback;
  const {a,b,form}=q,p=a*b;
  switch(form){
  case 'ml':case 'mr':{

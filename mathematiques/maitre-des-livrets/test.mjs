@@ -131,8 +131,24 @@ const detectorExamples=[
 for(const [form,calculation] of detectorExamples){
  const q={...fact(12,11,form),activity:'detecteur'};
  assert.ok(explanation(q,'Ancienne correction').endsWith(calculation+'.'));
- assert.equal(explanation({...q,activity:'mixte'},'Original'),'Original');
+ assert.equal(explanation({...q,activity:'mixte'},'Original'),explanation(q));
 }
+for(const form of ['mul','div'])assert.equal(explanation({...fact(12,11,form),activity:'mixte'},'Original'),'Original');
+assert.equal(explanation({...fact(9,12,'ml'),activity:'mixte'}),
+ 'Pour trouver le facteur manquant, divise le produit par le facteur connu : 108 ÷ 12 = 9.');
+const holes=generateSeries({activity:'mixte',selected:[12],size:6,ops:['hole'],level:4,format:'ecrit'},rng);
+assert.deepEqual(holes.map(t=>t.steps[0].form),detectorExamples.map(([form])=>form));
+const holeProfile=profile('Test Lenny'),holeRun=createRun('ultime','mixte',holes);
+for(const [i,task] of holes.entries()){
+ holeRun.draft.answer=i===0?'0':String(task.steps[0].answer);
+ assert.ok(submit(holeProfile,holeRun));
+ advance(holeProfile,holeRun);
+}
+assert.ok(holeRun.complete);
+const restored=JSON.parse(JSON.stringify(holeRun)).results;
+assert.equal(restored[0].status,'fail');
+assert.equal(restored.filter(r=>r.status==='auto').length,5);
+assert.ok(restored.every(r=>r.activity==='mixte'&&explanation(r.q,r.detail)!==r.detail));
 const savedBuilder=[{activity:'batisseur',format:'factors',status:'auto'},{activity:'batisseur',format:'factors',status:'retry'},{activity:'batisseur',format:'factors',status:'help'},{activity:'duel',format:'choice',status:'auto'}];
 const snapshot=JSON.stringify(savedBuilder);
 assert.equal(savedBuilder.filter(isWrittenProduction).length,3);
