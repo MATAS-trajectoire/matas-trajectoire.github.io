@@ -77,7 +77,7 @@ export const magic = [
  ['Have you ___ tried ice skating in your life?','ever','yet','since'],
  ['I haven’t finished the book ___, but I’m on the last chapter.','yet','since','ever'],
  ['I have ___ played this game in my life. Is it hard?','never','since','yet'],
- ['The bell has ___ rung, a second ago.','just','for','since'],
+ ['The bell has ___ rung. It’s time to go back to class.','just','for','since'],
  ['You don’t need to wash the cups. I’ve ___ done it.','already','ever','since']
 ];
 export const pastRepair = [

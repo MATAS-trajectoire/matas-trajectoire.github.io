@@ -1,8 +1,10 @@
+import {stories} from './expansion.mjs';
+import {interviewGroups} from './interviews.mjs';
 import {activities,spaces,questions,series,route,deck,expected,shuffle} from './engine.mjs';
 import {families,irregular,regular,spelling} from './verbs.mjs';
 import {reference,referenceFor} from './reference.mjs';
 import {backup,load,merge,newProfile,save} from './storage.mjs';
-import {advance,daily,dueDate,labels,remediation,run,silent,statuses,submit} from './progress.mjs';
+import {advance,daily,dueDate,labels,passed,remediation,revisionKeys,run,silent,statuses,submit} from './progress.mjs';
 
 const app=document.querySelector('#app'), notice=document.querySelector('#notice');
 const data=load(localStorage);
@@ -21,6 +23,7 @@ const button=(text,fn,style='',disabled=false)=>{
 const option=(text,value)=>new Option(text,value);
 const select=(name,items,value)=>{
  const label=el('label',name), input=el('select');
+ input.setAttribute("aria-label",name);
  for(const [text,id] of items)input.add(option(text,id));
  if(value!==undefined)input.value=value;
  label.append(input);return [label,input];
@@ -38,6 +41,9 @@ function persist(){
 function show(render){app.replaceChildren();render();}
 function navigation(node){
  node.append(row(button('Retour aux activités',home,'utility')));
+}
+function illustration(path,style='section-art'){
+ const img=el('img',undefined,style);img.src=path;img.alt='';img.loading='lazy';return img;
 }
 const restricted=()=>profile?.run&&!profile.run.complete&&profile.run.mode==='ultime';
 function start(newRun){
@@ -68,11 +74,11 @@ function home(){
     card.append(button(label,()=>setup(id,id==='quick'&&(i===3?'perfect':'past'))),el('p',description));
     cards.append(card);
    }
-   section.append(cards);
+   section.append(illustration('images/space-'+i+'.webp'),cards);
   }
   const tools=panel('Mes outils');
   tools.append(row(button('Parcours progressif',path,'primary'),button('Diagnostic',()=>start(run('diagnostic',series(['collector','forms','ed','right','transform','pastRepair','builder','time','quick'],27,{written:true}))), 'utility'),
-   button('The Daily Five',()=>start(run('daily',daily(profile))), 'dark'),button('Mode ultime',()=>setup('ultime'),'dark'),
+   button('The Daily Five',()=>{const tasks=daily(profile);if(tasks.length)start(run('daily',tasks));else notice.textContent='Aucune question quotidienne pour cette sélection.';}, 'dark'),button('Mode ultime',()=>setup('ultime'),'dark'),
    button('My Verb Book',book),button('Aide-mémoire',memo),button('Mes progrès',progress),
    button('Ma revanche',review,'teal',!Object.keys(profile.pending).length)));
   if(!Object.keys(profile.pending).length)tools.append(el('small','Ma revanche se débloque quand une difficulté est repérée.'));
@@ -151,11 +157,17 @@ function setup(id,initialTense){
   if(id==='ultime')p.append(scopeLabel);
   if(['story','experience','builder'].includes(id))p.append(typeLabel);
   const [quickLabel,quick]=select('Variante',[['The Interview','interview'],['Construction guidée','guided'],['Reconnaissance','recognition'],['Réponse écrite','written']],defaults.quick);
-  if(id==='quick')p.append(tenseLabel,quickLabel);
+  const [interviewLabel,interview]=select('Témoignage',[['Questions indépendantes',''],...interviewGroups.map(g=>[g.name,g.name])],defaults.interview);
+  const [storyLabel,story]=select('Récit',[['Phrases indépendantes',''],...stories.filter(([,tense])=>tense===(id==='story'?'past':'perfect')).map(([name])=>[name,name])],defaults.story);
+  const [rightLabel,rightLevel]=select('Difficulté',[['Tous les niveaux',''],['Compréhension élémentaire','1'],['Compréhension du contexte','2'],['Compréhension fine et déduction','3']],defaults.rightLevel);
+  if(id==='quick')p.append(tenseLabel,quickLabel,interviewLabel);
+  if(id==='story'||id==='experience')p.append(storyLabel);
+  if(id==='right')p.append(rightLabel);
   if(id==='memory')p.append(pairsLabel,memoryLabel);
   else p.append(countLabel,formatLabel);
   const hasVerbs=['collector','forms','families','memory','story','experience','builder'].includes(id);
   if(hasVerbs)p.append(choose);
+  if(['story','experience','builder'].includes(id))p.append(el('p','En mode mixte, la sélection ci-dessus filtre les verbes irréguliers. Les verbes réguliers restent inclus.','muted'));
   if(['ed','sound'].includes(id)){
    const group=el('fieldset');group.append(el('legend','Règles orthographiques'));
    for(const [i,name] of spelling.entries()){
@@ -165,9 +177,27 @@ function setup(id,initialTense){
    }
    p.append(group);
   }
+  const adaptable=['ultime','collector','ed','story','experience','builder','magic','quick','pastRepair','perfectRepair'].includes(id);
+  const adjustControls=()=>{
+   const grouped=Boolean((id==='story'||id==='experience')&&story.value||id==='quick'&&quick.value==='interview'&&interview.value);
+   countLabel.hidden=grouped;
+   formatLabel.hidden=grouped&&id==='quick'||!adaptable||id==='quick'&&['guided','written','recognition'].includes(quick.value);
+   interviewLabel.hidden=quick.value!=='interview';
+  };
+  quick.onchange=interview.onchange=story.onchange=adjustControls;
+  adjustControls();
   const status=el('p');status.setAttribute('role','status');
+  if(['collector','forms','story','experience','builder'].includes(id)){
+   p.append(row(button('Utiliser ces verbes pour The Daily Five',()=>{
+    if(!selection.size&&type.value!=='réguliers'){status.textContent='Choisis au moins un verbe irrégulier.';return;}
+    profile.config.daily={verbs:[...selection],type:['collector','forms'].includes(id)?'irréguliers':type.value};
+    persist();status.textContent='Sélection enregistrée pour les prochaines séries quotidiennes.';
+   },'utility'),button('Rétablir le choix libre pour The Daily Five',()=>{
+    delete profile.config.daily;persist();status.textContent='The Daily Five utilise de nouveau tous les verbes.';
+   },'utility')));
+  }
   p.append(status,button('C’est parti !',()=>{
-   const config={count:Number(count.value),format:format.value,type:type.value,tense:tense.value,quick:quick.value,pairs:Number(pairs.value),memoryMode:memoryMode.value,verbs:[...selection],rules:[...rules]};
+   const config={count:Number(count.value),format:format.value,type:type.value,tense:tense.value,quick:quick.value,story:['story','experience'].includes(id)?story.value:'',interview:id==='quick'&&quick.value==='interview'?interview.value:'',rightLevel:rightLevel.value,pairs:Number(pairs.value),memoryMode:memoryMode.value,verbs:[...selection],rules:[...rules]};
    if(hasVerbs&&!selection.size&&config.type!=='réguliers'||['ed','sound'].includes(id)&&!rules.size){status.textContent='Sélectionne des verbes ou des règles pour lancer la série.';return;}
    if(id==='memory'){
     const cards=deck(config.pairs,config.memoryMode,config.verbs);
@@ -177,9 +207,14 @@ function setup(id,initialTense){
    }
    const ids=id==='ultime'?(scope.value?[scope.value]:['collector','ed','story','right','transform','builder','experience','time','magic','quick']):[id];
    const opts={...config,written:config.format==='written'||id==='quick'&&quick.value==='written'};
+   if(id==='quick'&&config.quick==='recognition')opts.written=false;
+   if(id==='quick'&&config.interview)opts.written=false;
+   if(id==='ultime'&&ids.some(x=>x.endsWith('Repair')))opts.written=true;
    let tasks=series(ids,config.count,opts);
-   if(config.format==='mixed')tasks=tasks.map((q,i)=>i%2&&['collector','ed','magic','quick'].includes(q.activity)?{...q,fields:q.fields.map(({choices,...f})=>f)}:q);
+   if(config.format==='mixed'&&!config.interview&&!(id==='quick'&&['guided','recognition','written'].includes(config.quick)))tasks=tasks.map((q,i)=>i%2&&['collector','ed','magic','quick'].includes(q.activity)?{...q,fields:q.fields.map(({choices,...f})=>f)}:q);
    if(!tasks.length){status.textContent='Cette sélection ne contient aucun exemple pour cette activité.';return;}
+   if(config.story&&tasks.length!==stories.find(([name])=>name===config.story)[2].length){status.textContent='Ce récit contient des verbes exclus par ta sélection. Modifie la sélection ou choisis les phrases indépendantes.';return;}
+   if(!config.story&&!config.interview&&tasks.length<config.count&&!confirm(`Cette configuration propose seulement ${tasks.length} questions différentes sur les ${config.count} demandées. Lancer la série plus courte ?`))return;
    profile.config[id]=config;
    start(run(id==='ultime'?'ultime':'libre',tasks,{activity:id,...(id==='ultime'?{pendingBefore:structuredClone(profile.pending)}:{})}));
   },'primary'));
@@ -191,14 +226,24 @@ function path(){
   const p=panel('Parcours progressif');navigation(p);
   p.append(el('p','Les compétences sont fixées à chaque étape. Vise 80 % de réussites autonomes pour valider une étape.'));
   if(profile.recommended)p.append(el('p',`Après le diagnostic, nous te proposons de commencer au niveau ${profile.recommended}.`));
+  const [entryLabel,entry]=select('Point de départ du parcours',route.map(([name],i)=>[`${i+1} · ${name}`,i+1]),profile.routeStart??1);
+  p.append(entryLabel,button('Choisir ce niveau de départ',()=>{
+   if(confirm('Commencer le parcours à ce niveau ? Les étapes déjà validées restent enregistrées.')){
+    profile.routeStart=Number(entry.value);persist();path();
+   }
+  },'utility'));
+  let previousValidated=true;
   route.forEach(([name,ids],i)=>{
    const section=el('section',undefined,'card');section.append(el('h3',`${i+1} · ${name}`));
    ids.forEach((id,j)=>{
-    const marker=profile.milestones.includes(`${i+1}:${j}`)?'✓ ':'';
+    const validated=profile.milestones.includes(`${i+1}:${j}`);
+    const available=i+1>=(profile.routeStart??1)&&(previousValidated||validated);
+    const marker=validated?'✓ ':available?'':'🔒 ';
     section.append(row(button(marker+title(id),()=>{
      const config={written:true,...(i===0?{verbs:irregular.filter(v=>v.family===0).map(v=>v.id)}:{}),...(id==='quick'?{tense:i===5?'past':'perfect'}:{})};
      start(run('parcours',series([id],5,config),{activity:id,level:i+1,stage:j}));
-    })));
+    },'',!available)));
+    if(i+1>=(profile.routeStart??1)&&!validated)previousValidated=false;
    });
    p.append(section);
   });
@@ -221,8 +266,19 @@ function exercise(){
   const p=panel(title(r.activity??r.mode));
   p.append(row(button('Enregistrer et quitter',()=>{persist();home();},'utility')));
   const bar=el('progress');bar.max=r.tasks.length;bar.value=r.index+(d.done?1:0);bar.setAttribute('aria-label','Progression');
+  if(r.mode==='daily'&&r.tasks.length<5)p.append(el('p',`Ta sélection permet ${r.tasks.length} question(s) distincte(s) aujourd’hui.`,'muted'));
   p.append(el('p',`Question ${r.index+1} sur ${r.tasks.length}`,'muted'),bar,el('p',q.prompt,'prompt'));
-  if(q.context)p.append(el('p',q.context));
+  if(q.interview)p.append(el('h3',q.interview),illustration('images/context-'+(q.interview.length%2)+'.webp','context-art'));
+  if(q.context){const brief=el('p',q.context,'brief');p.append(brief);}
+  if(q.story){
+   p.append(el('h3',q.story),illustration('images/context-'+(q.activity==='story'?2:3)+'.webp','context-art'));
+   const previous=r.records.filter(record=>record.q.story===q.story);
+   if(previous.length){
+    const recap=el('details',undefined,'recap');recap.open=true;recap.append(el('summary','Relire le récit'));
+    for(const record of previous)recap.append(el('p',record.q.completed));
+    p.append(recap);
+   }
+  }
   const source=el('p',q.source,'source');source.lang='en';p.append(source);
   if(q.timeline&&!silent(r)&&d.done)p.append(timeline(q.fields[0].valid[0].startsWith('have ')||q.fields[0].valid[0].startsWith('has ')));
 
@@ -324,9 +380,10 @@ function results(){
    const records=r.records.filter(x=>x.production===yes);
    if(records.length)p.append(el('p',`${label} · ${records.filter(x=>x.status==='auto').length}/${records.length} en autonomie`));
   }
-  if(r.mode==='parcours')p.append(el('p',n/r.records.length>=.8?'Étape validée.':'Tu peux retravailler cette étape.'));
+  if(r.mode==='parcours')p.append(el('p',passed(r)?'Étape validée.':'Tu peux retravailler cette étape.'));
   if(r.mode==='diagnostic')p.append(el('p',`Point d’entrée conseillé · niveau ${profile.recommended}. Le résultat donne un aperçu des compétences observées.`));
-  if(r.mode==='verify')p.append(el('p',profile.pending[r.reviewKey]?'Cette difficulté reste à travailler.':'Vérification réussie. Ton historique reste disponible.'));
+  if(r.mode==='verify')p.append(el('p',profile.pending[r.reviewKey]?'Cette difficulté reste à travailler. Trois nouveaux exemples réussis en autonomie sont nécessaires pour la retirer.':'Vérification réussie. Ton historique reste disponible.'));
+  if(r.records.some(x=>x.lexicalHelp))p.append(el('p','Aide lexicale consultée · '+r.records.filter(x=>x.lexicalHelp).length+' question(s)'));
   if(r.mode==='diagnostic'){
    const summary=panel('Compétences observées');
    for(const skill of new Set(r.records.map(x=>x.q.skill))){
@@ -357,16 +414,16 @@ function progress(){
    listing.replaceChildren();
    for(const v of [...irregular,...regular].sort((a,b)=>a.id.localeCompare(b.id)).filter(v=>v.id.includes(search.value.toLowerCase()))){
     const history=profile.records.filter(x=>x.q.verb===v.id);
-    const autonomous=history.filter(x=>x.status==='auto'&&x.production);
-    const days=new Set(autonomous.map(x=>new Date(x.at).toISOString().slice(0,10)));
-    const last=history.at(-1), recent=history.slice(-5);
-    const mastered=autonomous.length>=4&&days.size>=2&&recent.filter(x=>x.status==='auto').length>=Math.ceil(recent.length*.8);
-    const label=!last?'Non évalué':last.status==='fail'?'À revoir':mastered?(Date.now()>=dueDate(history)?'À réactiver':'Maîtrisé'):autonomous.length>=2?'À consolider':'En acquisition';
     const card=el('details',undefined,'card');
-    card.append(el('summary',v.id+' · '+label),el('p',v.fr));
-    for(const [skill,text] of [['base','Base'],['irregular','Prétérit'],['participle','Participe passé'],['past-context','Past simple en contexte'],['perfect-context','Present perfect en contexte']]){
-     const observed=history.filter(x=>x.q.skill===skill);
-     if(observed.length)card.append(el('p',`${text} · ${observed.filter(x=>x.status==='auto'&&x.production).length} production(s) autonome(s), ${observed.filter(x=>x.status==='auto'&&!x.production).length} reconnaissance(s) autonome(s)`));
+    card.append(el('summary',v.id),el('p',v.fr));
+    for(const [form,text] of [['base','Base'],['past','Prétérit'],['participle','Participe passé']]){
+     const observed=history.filter(x=>revisionKeys(x.q).includes(v.id+':'+form));
+     const written=observed.filter(x=>x.production),recent=written.slice(-5);
+     const autonomous=written.filter(x=>x.status==='auto');
+     const days=new Set(autonomous.map(x=>new Date(x.at).toISOString().slice(0,10)));
+     const mastered=autonomous.length>=4&&days.size>=2&&recent.filter(x=>x.status==='auto').length>=Math.ceil(recent.length*.8);
+     const label=!observed.length?'Non évalué':written.at(-1)?.status==='fail'?'À revoir':mastered?(Date.now()>=dueDate(written)?'À réactiver':'Maîtrisé'):autonomous.length>=2?'À consolider':'En acquisition';
+     card.append(el('p',`${text} · ${label} · ${autonomous.length} production(s) autonome(s), ${observed.filter(x=>x.status==='auto'&&!x.production).length} reconnaissance(s) autonome(s)`));
     }
     const id='family' in v?'collector':'ed';
     card.append(button('Retravailler '+v.id,()=>start(run('libre',series([id],5,{written:true,verbs:[v.id],exactRegular:true}),{activity:id}))));
@@ -393,19 +450,26 @@ function review(){
   const p=panel('Ma revanche');navigation(p);
   const entries=Object.entries(profile.pending);
   if(!entries.length)p.append(el('p','Aucune difficulté à retravailler pour le moment.'));
-  for(const [key,item] of entries)p.append(row(button(labels[key]??'Retravailler cette phrase',()=>understand(key,item),'teal')));
+  const groups=Map.groupBy(entries,([key,item])=>item.skill??key);
+  for(const [skill,items] of groups){
+   const group=el('details',undefined,'card');group.open=true;
+   group.append(el('summary',labels[skill]??'Formes à retravailler'));
+   for(const [key,item] of items)group.append(row(button(item.q.verb?item.q.verb+' → '+item.expected:item.q.source,()=>understand(key,item),'teal')));
+   p.append(group);
+  }
  });
 }
 function understand(key,item){
  show(()=>{
   const p=panel('Je comprends');navigation(p);
-  p.append(el('h3',labels[key]),el('p',item.q.source,'source'),el('p','Ta réponse · '+item.answer.join(' · ')),
+  const skill=item.skill??key;
+  p.append(el('h3',labels[skill]),el('p',item.q.source,'source'),el('p','Ta réponse · '+item.answer.join(' · ')),
    el('p','Réponse attendue · '+item.expected),el('p',item.q.explain));
-  const pool=remediation(item,key);
+  const pool=remediation(item,skill);
   if(pool.length>=4)p.append(el('p','Autre exemple · '+pool[0].explain));
-  if(pool.length>=5){
-   const training=pool.length>=6?pool.slice(1,3):pool.slice(1,2);
-   const verify=pool.slice(-3);
+  if(pool.length>=2){
+   const training=pool.slice(0,pool.length>=5?2:1);
+   const verify=pool.slice(training.length,training.length+3);
    p.append(button('Je m’entraîne',()=>start(run('review',training,{reviewKey:key,verify})),'primary'));
   }else p.append(el('p','Tu peux retravailler cette compétence dans l’activité d’origine. La vérification demande trois nouveaux exemples distincts.'));
  });
@@ -461,7 +525,7 @@ function book(){
      const td=el('td');
      const reveal=()=>{td.textContent=text;if(i<3&&printMode.hidden)td.append(button('Écouter',()=>speak(v.forms[i][0]),'print-hide'));};
      if(hidden.has(i)){
-      if(!printMode.hidden)td.textContent='________';
+      if(!printMode.hidden){td.textContent=' ';td.classList.add('print-blank');}
       else td.append(button('Voir',reveal,'utility'));
      }else reveal();
      tr.append(td);

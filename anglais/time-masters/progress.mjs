@@ -7,6 +7,29 @@ export const draft=()=>({answer:[],attempts:0,locked:[],help:false,words:false,d
 export const run=(mode,tasks,extra={})=>({mode,tasks,index:0,records:[],draft:draft(),complete:false,...extra});
 export const silent=r=>['ultime','diagnostic','verify'].includes(r.mode);
 
+export const difficultyKey=(skill,q)=>JSON.stringify([skill,q.verb??null]);
+export function migratePending(pending){
+ return Object.fromEntries(Object.entries(pending).map(([key,item])=>{
+  const skill=item.skill??key;
+  return [difficultyKey(skill,item.q),{...item,skill}];
+ }));
+}
+const formKey=(q,f)=>{
+ if(q.verb){
+  if(f.label==='Past simple'||q.skill==='irregular'||q.skill==='past-context'||q.skill==='spelling')return q.verb+':past';
+  if(f.label==='Participe passé'||f.label==='Past participle'||q.skill==='perfect-context'||q.skill==='participle')return q.verb+':participle';
+  if(f.label==='Base verbale'||q.skill==='base')return q.verb+':base';
+ }
+ return (q.verb??'grammar')+':'+q.skill+':'+f.label;
+};
+export const revisionKeys=q=>q.fields.map(f=>formKey(q,f));
+export const productionSteps=new Set(['collector','forms','ed','story','transform','pastRepair','builder','experience','ever','perfectRepair','quick']);
+export function passed(r){
+ const written=r.records.filter(x=>x.production);
+ const rate=rows=>rows.length>0&&rows.filter(x=>x.status==='auto').length/rows.length>=.8;
+ return rate(r.records)&&(!productionSteps.has(r.activity)||rate(written));
+}
+
 export function submit(profile,unknown=false){
  const r=profile.run,d=r.draft,q=r.tasks[r.index];
  if(r.complete||d.done||(!unknown&&q.fields.some((_,i)=>!String(d.answer[i]??'').trim())))return false;
@@ -17,8 +40,8 @@ export function submit(profile,unknown=false){
  if(!d.done)d.locked=result.correct;
  if(!result.ok&&!unknown&&r.mode!=='verify'){
   for(const issue of result.issues){
-   const old=profile.pending[issue];
-   profile.pending[issue]={q,answer:[...d.answer],expected:expected(q),at:Date.now(),count:1+(old?.count??0)};
+   const key=difficultyKey(issue,q),old=profile.pending[key];
+   profile.pending[key]={skill:issue,q,answer:[...d.answer],expected:expected(q),at:Date.now(),count:1+(old?.count??0)};
   }
  }
  if(d.done){
@@ -33,11 +56,11 @@ export function submit(profile,unknown=false){
 export function advance(profile){
  const r=profile.run,q=r.tasks[r.index];
  if(!r.draft.done||r.complete)return;
- if(q.follow&&r.draft.result.ok&&!silent(r))r.tasks.splice(r.index+1,0,q.follow);
+ if(q.follow&&!silent(r))r.tasks.splice(r.index+1,0,q.follow);
  if(r.index+1<r.tasks.length){r.index++;r.draft=draft();return;}
  r.complete=true;
  const independent=r.records.filter(x=>x.status==='auto').length;
- if(r.mode==='parcours'&&independent/r.records.length>=.8){
+ if(r.mode==='parcours'&&passed(r)){
   const milestone=r.level+':'+r.stage;
   if(!profile.milestones.includes(milestone))profile.milestones.push(milestone);
  }
@@ -50,11 +73,13 @@ export function advance(profile){
 export function remediation(pending,skill){
  const map={'short-aux':'short','short-pronoun':'short','short-polarity':'short',aux:'perfect-builder'};
  const target=map[skill]??skill;
- const ids=[pending.q.activity,'pastRepair','perfectRepair','builder','transform','collector'];
+ const ids=[pending.q.activity,'story','experience','pastRepair','perfectRepair','builder','transform','collector','ed'];
  const pool=shuffle([...new Set(ids)].flatMap(id=>questions(id,{written:true})));
  const used=new Set([pending.q.source]);
  return pool.filter(q=>{
-  if(q.skill!==target||used.has(q.source))return false;
+  if(used.has(q.source)||pending.q.verb&&q.verb!==pending.q.verb)return false;
+  const related=['irregular','past-context'].includes(target)?['irregular','past-context','spelling']:['participle','perfect-context'].includes(target)?['participle','perfect-context']:target==='perfect-builder'?['aux','perfect-builder']: [target];
+  if(!related.includes(q.skill))return false;
   used.add(q.source);
   return true;
  });
@@ -69,23 +94,27 @@ export function dueDate(records){
  return last.at+([1,3,7,14][Math.min(3,dates.length-1)]??1)*day;
 }
 export function daily(profile){
- const pool=shuffle(['forms','story','experience','quick','ed'].flatMap(id=>questions(id,{written:true})));
+ const filter=profile.config.daily;
+ const activityIds=filter?.type==='réguliers'?['story','experience','ed']:filter?.type==='irréguliers'?['forms','story','experience']:['forms','story','experience','quick','ed'];
+ const pool=shuffle(activityIds.flatMap(id=>questions(id,{written:true,...filter})).filter(q=>!filter||q.verb));
+
  const historical=new Map();
- for(const r of profile.records){
-  const key=r.q.verb??r.q.id;
-  if(!historical.has(key))historical.set(key,[]);
-  historical.get(key).push(r);
+ for(const r of profile.records.filter(r=>r.production)){
+  for(const key of revisionKeys(r.q)){
+   if(!historical.has(key))historical.set(key,[]);
+   historical.get(key).push(r);
+  }
  }
- const latestIssue=new Set(Object.values(profile.pending).map(p=>p.q.verb??p.q.id));
+ const latestIssue=new Set(Object.values(profile.pending).flatMap(p=>revisionKeys(p.q)));
  const ranked=pool.map(q=>{
-  const key=q.verb??q.id, history=historical.get(key)??[];
-  const priority=latestIssue.has(key)?0:history.length&&dueDate(history)<=Date.now()?1:2;
-  return {q,key,priority};
+  const keys=revisionKeys(q), history=keys.flatMap(key=>historical.get(key)??[]);
+  const priority=keys.some(key=>latestIssue.has(key))?0:keys.some(key=>historical.has(key)&&dueDate(historical.get(key))<=Date.now())?1:history.length?3:2;
+  return {q,keys,priority};
  }).sort((a,b)=>a.priority-b.priority);
  const result=[],seen=new Set();
- for(const {q,key} of ranked){
-  if(seen.has(key))continue;
-  seen.add(key);result.push(q);
+ for(const {q,keys} of ranked){
+  if(keys.some(key=>seen.has(key)))continue;
+  keys.forEach(key=>seen.add(key));result.push(q);
   if(result.length===5)break;
  }
  return result;
