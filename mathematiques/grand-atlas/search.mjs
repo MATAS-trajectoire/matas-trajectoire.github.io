@@ -1,0 +1,13 @@
+import {pilots} from './catalog.mjs';
+const normal=x=>String(x).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const ignored=new Set('un une des les la le de du d au aux avec a et en pour sur je faire comment'.split(' '));
+const words=x=>normal(x).split(' ').filter(w=>w&&!ignored.has(w));
+export function search(query){
+ const tokens=words(query);
+ if(!tokens.length)return pilots;
+ return pilots.map(item=>{
+  const name=words(item.title), phrases=words(item.words), all=new Set([...name,...phrases]);
+  const score=tokens.reduce((score,t)=>score+(name.includes(t)?4:all.has(t)?2:[...all].some(w=>t.length>=4&&w.startsWith(t))?1:0),0);
+  return {item,score};
+ }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).map(x=>x.item);
+}
