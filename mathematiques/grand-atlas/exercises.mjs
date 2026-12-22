@@ -58,7 +58,7 @@ export function make(id,type,i){
   if(type===1){skill='square';set('ABC est rectangle en A. Quelle égalité est garantie par le théorème ?', 'BC² = AB² + AC²','BC est opposé à l’angle droit.','choice',{choices:['AB² = AC² + BC²','BC² = AB² + AC²','BC = AB + AC']});}
   if(type===2){skill='square';set('Les côtés de l’angle droit mesurent '+a+' et '+b+' cm. Donne l’hypoténuse exacte en cm. Tu peux utiliser √ ou sqrt( ).',r,'L’hypoténuse vaut √('+a+'² + '+b+'²) = √'+r+' cm.','root');}
   if(type===3){skill='leg';const h=a+b;set('L’hypoténuse mesure '+h+' cm et un côté de l’angle droit '+a+' cm. Quelle est la longueur exacte de l’autre côté ? Tu peux utiliser √ ou sqrt( ).',h*h-a*a,'Le carré recherché vaut '+h+'² − '+a+'² = '+(h*h-a*a)+'. Prends la racine.','root');}
-  if(type===4){skill='square';set('Un mur perpendiculaire au sol mesure '+a+' m et le pied de l’échelle est à '+b+' m du mur. Quelle longueur en m, arrondie au centième ?',Math.round(Math.sqrt(r)*100),'La longueur est √'+r+' m, soit environ '+money(Math.round(Math.sqrt(r)*100))+' m.','round');}
+  if(type===4){skill='square';set('Une échelle s’appuie au sommet d’un mur vertical de '+a+' m. Son pied est à '+b+' m du mur, sur un sol horizontal. Quelle est sa longueur, arrondie au centième de mètre ?',Math.round(Math.sqrt(r)*100),'La longueur est √'+r+' m, soit environ '+money(Math.round(Math.sqrt(r)*100))+' m.','round');}
  }
  if(id==='pythagore'&&type>=2)fields.unit=type===4?'m':'cm';
  if(id==='proportionnalite'&&[1,2,4].includes(type))fields.unit='chf';

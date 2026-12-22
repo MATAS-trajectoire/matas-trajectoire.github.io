@@ -211,9 +211,15 @@ function pilotage(){
   p.append(card);
  }
 }
+let renderedLesson;
 function render(){
  const [area,id,section]=location.hash.slice(1).split('/');
- if(area==='notion'&&lessons[id])lesson(id);
+ const nextLesson=area==='notion'&&Object.hasOwn(lessons,id)?id:undefined;
+ const sameLesson=nextLesson!==undefined&&nextLesson===renderedLesson;
+ renderedLesson=nextLesson;
+ if(nextLesson){
+  if(!sameLesson)lesson(nextLesson);
+ }
  else if(area==='serie')exercise();
  else if(area==='profils')profiles();
  else if(area==='progres')overview();

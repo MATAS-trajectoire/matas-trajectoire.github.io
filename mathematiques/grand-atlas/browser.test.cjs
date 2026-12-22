@@ -11,9 +11,37 @@ const url=base+'mathematiques/grand-atlas/';
   const click=(name)=>p.getByRole('link',{name,exact:true}).first().click();
   const profile=()=>p.evaluate(()=>{const d=JSON.parse(localStorage.getItem('scool:grand-atlas:1'));return d.profiles.find(p=>p.id===d.active);});
   await p.goto(base);await click('Explorer le Grand Atlas →');
-  await p.getByLabel('Trouve une notion').fill('règle de trois');
-  assert.equal(await p.getByRole('link',{name:'Comprendre la proportionnalité',exact:true}).count(),1);
+  const searchBox=p.getByLabel('Trouve une notion');
+  for(const [query,title] of [
+   ['1/2 + 1/3','Additionner des fractions'],['1/2+1/3','Additionner des fractions'],
+   ['comment additionner 1/2 et 1/3','Additionner des fractions'],
+   ['règle de trois','Comprendre la proportionnalité'],['calcul avec des moins','Additionner des nombres relatifs']
+  ]){
+   await searchBox.fill(query);
+   assert.equal(await p.locator('.grid h3').first().innerText(),title,query);
+  }
+  await searchBox.fill('123 456');
+  assert.equal(await p.locator('.grid h3').count(),0);
   await click('Créer un profil');await p.getByLabel('Prénom ou pseudonyme').fill('Élève fictif');await button('Créer un profil');
+  await p.goto(url+'#notion/fractions/decouvrir');
+  await p.getByText('Fais-moi comprendre simplement',{exact:true}).click();
+  await button('Découpage commun');
+  const numerator=p.getByRole('slider',{name:'Numérateur A',exact:true});
+  await numerator.press('ArrowRight');
+  const value=await numerator.inputValue();
+  const formula=await p.locator('#manipuler .math').innerText();
+  await button('Afficher la première étape');
+  await click('Je retiens');
+  await p.waitForFunction(()=>location.hash==='#notion/fractions/retenir'&&Math.abs(document.querySelector('#retenir').getBoundingClientRect().top)<20);
+  await click('Je manipule');
+  await p.waitForFunction(()=>location.hash==='#notion/fractions/manipuler'&&Math.abs(document.querySelector('#manipuler').getBoundingClientRect().top)<20);
+  assert.equal(await p.locator('#decouvrir details[open]').count(),1);
+  assert.equal(await p.getByRole('button',{name:'Découpage commun'}).getAttribute('aria-pressed'),'true');
+  assert.equal(await numerator.inputValue(),value);
+  assert.equal(await p.locator('#manipuler .math').innerText(),formula);
+  assert.equal(await p.locator('#faire li').count(),1);
+  await p.reload();
+  await p.waitForFunction(()=>Math.abs(document.querySelector('#manipuler').getBoundingClientRect().top)<20);
   const {pilots}=await import('./catalog.mjs');
   async function question(){
    const {run:r}=await profile(),q=r.tasks[r.index];
@@ -51,7 +79,8 @@ const url=base+'mathematiques/grand-atlas/';
   const q=(await profile()).run.tasks[0];
   await p.getByLabel('Ta réponse').fill(q.mistake.join('/'));await button('Valider');
   const snapshot=(await profile()).run;
-  await p.reload();assert.deepEqual((await profile()).run,snapshot);
+  await click('Quitter et enregistrer');await p.reload();await click('Reprendre la série');
+  assert.deepEqual((await profile()).run,snapshot);
   assert.ok(await p.getByText('Garde le découpage commun',{exact:false}).isVisible());
   await p.getByLabel('Ta réponse').fill(q.display);await button('Valider');await button('Continuer');await solve();
   assert.equal((await profile()).run.results[0].status,'retry');
@@ -65,6 +94,23 @@ const url=base+'mathematiques/grand-atlas/';
   assert.ok(await p.getByText('Réponse enregistrée.',{exact:true}).isVisible());
   assert.equal(await p.getByText('L’hypoténuse vaut',{exact:false}).count(),0);
   await button('Continuer');await solve();
+  await p.getByText('Les côtés de l’angle droit mesurent',{exact:false}).first().click();
+  assert.ok(await p.getByText('L’hypoténuse vaut',{exact:false}).first().isVisible());
+  // Choose the existing 7 m / 2 m variant using the fictitious profile's sequence.
+  await p.evaluate(()=>{
+   const key='scool:grand-atlas:1',db=JSON.parse(localStorage.getItem(key));
+   db.profiles.find(profile=>profile.id===db.active).sequence=62;
+   localStorage.setItem(key,JSON.stringify(db));
+  });
+  await p.reload();await p.goto(url+'#notion/pythagore');
+  await button('Commencer l’entraînement');
+  for(let i=0;i<4;i++)await question();
+  assert.ok(await p.getByText(/sommet d’un mur vertical de 7 m.*à 2 m.*sol horizontal/).isVisible());
+  await p.getByLabel('Ta réponse').fill('7,27');await button('Valider');
+  assert.equal((await profile()).run.checked,false);
+  await p.getByLabel('Ta réponse').fill('7,28');await button('Valider');
+  assert.equal((await profile()).run.results.at(-1).status,'retry');
+  await button('Continuer');
   await p.goto(url+'#pilotage');
   const csv=p.waitForEvent('download');await button('Exporter le tableau CSV');assert.equal((await csv).suggestedFilename(),'pilotage-atlas.csv');
   await p.goto(url+'#profils');const saved=p.waitForEvent('download');await button('Tout exporter');const savedFile=await saved;

@@ -11,6 +11,12 @@ for(const p of inventory)for(const id of [...p.requirements,...p.related])assert
 for(const [query,id] of [['calcul avec des moins','relatifs'],['mettre au meme denominateur','fractions'],['ENLEVER LES PARENTHÈSES','distributivite'],['REGLE DE TROIS','proportionnalite'],['trouver le côté d’un triangle rectangle','pythagore']])
  assert.equal(search(query)[0].id,id);
 assert.equal(search('hexadécimal').length,0);
+for(const query of ['1/2 + 1/3','1/2+1/3','comment additionner 1/2 et 1/3'])assert.equal(search(query)[0].id,'fractions');
+assert.deepEqual(search('123 456'),[]);
+const ladder=make('pythagore',4,17);
+assert.match(ladder.prompt,/sommet d’un mur vertical de 7 m.*à 2 m.*sol horizontal/);
+assert.ok(grade(ladder,'7,28'));
+assert.ok(!grade(ladder,'7,27'));
 
 assert.deepEqual(sum(1,2,1,3),{num:5,den:6,n1:3,n2:2,g:1});
 assert.equal(gcd(12,18),6);assert.equal(lcm(4,6),12);
