@@ -1,3 +1,4 @@
+import {interactiveModel} from './models.mjs';
 import {families,unit,decimal,convert,explanation,positions,spelling} from './conversion.mjs';
 import {element as el,action,row} from '../grand-atlas/ui.mjs';
 export const choice=(label,values,selected,change)=>{
@@ -10,10 +11,22 @@ export function displayTable(id,cells,from,to,fields){
  const scroll=el('div',undefined,'measure-scroll');
  scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Colonnes du tableau de '+families[id].name.toLowerCase());
  const table=el('table',undefined,'measure-grid'),top=el('tr'),bottom=el('tr'),head=el('thead'),body=el('tbody');
- const base=families[id].standard[3];
+ const family=families[id],base=family.standard[3];
+ if(family.width>1){
+  const groups=el('tr');
+  for(let i=0;i<cells.length;){
+   const rank=Math.floor(cells[i].power/family.width)*family.width;
+   const size=cells.slice(i).findIndex(cell=>cell.power<rank);
+   const count=size<0?cells.length-i:size;
+   const symbols=family.units.filter(u=>u.power===rank).map(u=>u.symbol);
+   const header=el('th',symbols.join(' / ')||'Rangs décimaux');header.colSpan=count;
+   groups.append(header);i+=count;
+  }
+  head.append(groups);
+ }
  for(const cell of cells){
   const symbol=cell.symbol||`10^${cell.power} ${base}`;
-  const th=el('th',symbol);th.scope='col';
+  const th=el('th',family.width>1?String(10**(cell.power-Math.floor(cell.power/family.width)*family.width)):symbol);th.scope='col';
   const isFrom=cell.power===from.power,isTo=cell.power===to.power;
   if(isFrom)th.append(el('small','Départ'));
   if(isTo)th.append(el('small','Arrivée'));
@@ -37,6 +50,7 @@ export function discovery(id,defaults){
  const f=families[id],root=el('div',undefined,'measure-tool');
  const input=el('input'),label=el('label','Mesure à convertir');input.inputMode='decimal';input.value=defaults.value;
  input.setAttribute('aria-label','Mesure à convertir');label.append(input);
+ if(f.width>1)root.append(interactiveModel(id));
  const entries=f.units.map(u=>[u.symbol,u.symbol]);
  const [a,from]=choice('Unité de départ',entries,defaults.from,render);
  const [b,to]=choice('Unité d’arrivée',entries,defaults.to,render);
@@ -48,8 +62,15 @@ export function discovery(id,defaults){
   const value=decimal(input.value),x=unit(id,from.value),y=unit(id,to.value);
   display.replaceChildren();
   if(!value){result.textContent='Saisis un nombre positif ou nul avec une virgule ou un point.';return;}
-  display.append(displayTable(id,positions(value,x,y,f.units),x,y));
-  result.textContent=`${input.value.replace('.',',')} ${x.symbol} = ${convert(value,x,y)} ${y.symbol}. ${explanation(x,y)}`;
+  if(id==='pont'&&x.side===y.side){result.textContent='Choisis une unité cubique et une unité de capacité.';return;}
+  const nearby=f.width>1?f.units.filter(u=>u.power>=Math.min(x.power,y.power)&&u.power<=Math.max(x.power,y.power)):f.units;
+  const shown=displayTable(id,positions(value,x,y,nearby,f.width),x,y);
+  display.append(shown);
+  if(f.width>1){
+   const all=el('details');all.append(el('summary','Voir le tableau complet'),displayTable(id,positions(value,x,y,f.units,f.width),x,y));
+   display.append(all);
+  }
+  result.textContent=`${input.value.replace('.',',')} ${x.symbol} = ${convert(value,x,y)} ${y.symbol}. ${explanation(x,y,id==='pont'?1:f.width)}`;
  }
  render();return root;
 }

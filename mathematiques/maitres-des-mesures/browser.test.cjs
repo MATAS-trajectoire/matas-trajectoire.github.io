@@ -33,8 +33,8 @@ const url=base+'mathematiques/maitres-des-mesures/',atlas=base+'mathematiques/gr
    for(let i=0;i<25;i++){if((await get()).run.complete)return;await answer();}
    throw Error('Série non terminée');
   }
-  for(const name of ['tableau','virgule','convertir','unite','comparer','estimer','reparer','problemes']){
-   await p.goto(url+'#entrainer/mixte/'+name);await button('Commencer');await solve();
+  for(const name of ['tableau','virgule','convertir','unite','comparer','estimer','reparer','problemes','pont']){
+   await p.goto(url+'#entrainer/'+(name==='pont'?'pont':'mixte')+'/'+name);await button('Commencer');await solve();
    assert.ok((await get()).run.results.every(x=>x.status==='auto'),name);
   }
   await p.goto(url+'#entrainer/masse/convertir');await button('Commencer');
@@ -66,7 +66,7 @@ const url=base+'mathematiques/maitres-des-mesures/',atlas=base+'mathematiques/gr
    await p.locator('details summary').first().click();
    const detail=p.locator('details').first();
    if(kind==='tableau'){
-    assert.equal(await detail.getByRole('columnheader').count(),2*q.cells.length);
+    assert.equal(await detail.getByRole('columnheader').count(),2*q.cells.length+await detail.locator("th[colspan]").count());
     assert.equal((await detail.locator('table').first().locator('td').first().innerText()).replace(',','').trim(),'9');
     assert.deepEqual(await detail.locator('table').nth(1).locator('td').allTextContents().then(xs=>xs.map(x=>x.replace(',','').trim())),q.cells.map(c=>c.digit));
    }else{
@@ -88,16 +88,24 @@ const url=base+'mathematiques/maitres-des-mesures/',atlas=base+'mathematiques/gr
   await p.goto(url+'#parcours/longueur');await button('1 · Je découvre les unités');await solve();
   assert.equal((await get()).milestones.longueur,1);
   await p.goto(atlas);
-  for(const [query,name] of [['3,5 m en cm','Convertir des longueurs'],['250 g en kg','Convertir des masses'],['750 mL en L','Convertir des capacités']]){
+  for(const [query,name] of [['3,5 m en cm','Convertir des longueurs'],['250 g en kg','Convertir des masses'],['750 mL en L','Convertir des capacités'],['2 m² en cm²','Convertir des aires'],['2 m³ en cm³','Convertir des volumes'],['750 mL en dm³','Relier volumes et capacités']]){
    await p.getByLabel('Trouve une notion').fill(query);
    assert.equal(await p.locator('.grid h3').first().innerText(),name);
   }
   await link('Convertir des capacités');
   await p.getByLabel('Mesure à convertir').fill('750');
   await link('Je retiens');await link('Je manipule');assert.equal(await p.getByLabel('Mesure à convertir').inputValue(),'750');
+  await p.goto(url+'#decouvrir/aire');
+  await p.getByRole('slider').fill('3');assert.ok(await p.getByText('3 × 10 = 30 carrés de 1 cm²').isVisible());
+  await p.goto(url+'#decouvrir/volume');
+  await p.getByRole('slider').fill('3');assert.equal(await p.locator('.measure-tool svg rect').count(),300);
+  await p.getByText('Voir le tableau complet').click();
+  assert.equal(await p.locator('.measure-tool details table tbody td').count(),21);
+  await p.goto(url+'#decouvrir/pont');
+  await p.getByRole('slider').fill('4');assert.ok(await p.getByText('4 dm³ = 4 L · 4 cm³ = 4 mL').isVisible());
   for(const width of [360,390,768,1024,1440]){
    await p.setViewportSize({width,height:820});
-   for(const where of [atlas+'#notion/convertir-masse/manipuler',url+'#decouvrir/masse',url+'#entrainer/masse/tableau']){
+   for(const where of [atlas+'#notion/convertir-masse/manipuler',url+'#decouvrir/masse',url+'#entrainer/masse/tableau',url+'#decouvrir/volume',atlas+'#notion/convertir-aire/manipuler',atlas+'#notion/convertir-pont/manipuler']){
     await p.goto(where);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),where+' '+width);
    }
   }
@@ -105,6 +113,6 @@ const url=base+'mathematiques/maitres-des-mesures/',atlas=base+'mathematiques/gr
   const other=await b.newPage();await other.goto(url+'#profils');await other.locator('[type=file]').setInputFiles(await file.path());
   await other.getByRole('button',{name:'Choisir',exact:true}).click();
   assert.equal(await other.evaluate(()=>JSON.parse(localStorage.getItem('scool:maitres-des-mesures:1')).profiles[0].records.length),(await get()).records.length);
-  assert.deepEqual(errors,[]);console.log('Chromium : huit activités, diagnostic, parcours, reprise Atlas, Ma revanche, Mode ultime, import/export et cinq largeurs.');
+  assert.deepEqual(errors,[]);console.log('Chromium : neuf activités, diagnostic, parcours, reprise Atlas, Ma revanche, Mode ultime, import/export et cinq largeurs.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

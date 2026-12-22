@@ -131,3 +131,83 @@ Une boisson demande {a} de sirop pour une portion et {b} d’eau. Quelle mesure 
 Un flacon de {a} sert à remplir des pots de {b}. Combien de pots pleins ?|50|cL|0,05|L|/|
 Un récupérateur vide reçoit {a} d’eau. On en utilise {b}. Que reste-t-il ?|3|hL|14|daL|-|L`)
 };
+
+estimation.aire=rows(`
+Surface d’un timbre|6|cm²
+Surface d’un écran de téléphone|100|cm²
+Surface d’un ticket de caisse court|50|cm²
+Surface d’un tapis de yoga|1|m²
+Surface au sol d’un ascenseur|2|m²
+Surface d’une chambre|12|m²
+Surface d’une salle de classe|60|m²
+Surface d’un terrain de tennis avec dégagements|600|m²
+Surface d’un parc de quartier|2|ha
+Surface d’un potager familial|1|a
+Surface d’un plateau de bureau|80|dm²
+Surface d’une page A4|6|dm²
+Surface d’une touche de clavier|2|cm²
+Surface d’une tête d’épingle|2|mm²
+Surface d’une vigne de quelques parcelles|3|ha`);
+estimation.volume=rows(`
+Volume d’un petit dé à jouer|2|cm³
+Volume d’une gomme d’école|10|cm³
+Volume d’un glaçon ordinaire|15|cm³
+Volume d’un cube de sucre|1|cm³
+Volume d’une brique de construction|2|dm³
+Volume intérieur d’une boîte à chaussures|8|dm³
+Volume intérieur d’un sac à dos|25|dm³
+Volume intérieur d’un coffre de voiture|400|dm³
+Volume d’un réfrigérateur familial, à l’intérieur|300|dm³
+Volume de l’air dans une chambre|30|m³
+Volume intérieur d’une grande benne de chantier|10|m³
+Volume d’un chargement de bois pour une maison|4|m³
+Volume d’un grain de sable assez gros|1|mm³
+Volume d’une bille de verre|2|cm³
+Volume intérieur d’un conteneur de transport|30|m³`);
+estimation.pont=[
+ ...estimation.volume.filter(([, ,u])=>u==='cm³'||u==='dm³').map(([s,n,u])=>[s,n,u==='cm³'?'mL':'L'])
+];
+
+problems.aire=rows(`
+Un atelier comprend deux pièces de {a} et de {b}. Quelle est leur aire totale ?|24|m²|850|dm²|+|m²
+Une parcelle de {a} réserve {b} aux chemins. Quelle aire reste disponible ?|0,8|ha|600|m²|-|m²
+Une nappe de {a} est raccourcie en retirant {b} de tissu. Quelle aire reste ?|2,4|m²|35|dm²|-|dm²
+On couvre un sol de {a} avec des dalles de {b}. Combien de dalles entières correspondent à cette surface ?|5|m²|25|dm²|/|
+Deux communes entretiennent des prairies voisines de {a} et {b}. Quelle aire entretiennent-elles ensemble ?|2,1|ha|6200|m²|+|ha
+Une affiche de {a} comporte une photographie de {b}. Quelle aire reste pour le texte ?|50|dm²|800|cm²|-|dm²
+Un toit de {a} peut accueillir des panneaux sur {b}. Quelle aire ne sera pas couverte ?|120|m²|4500|dm²|-|m²
+Deux feuilles colorées de {a} et {b} sont utilisées sans recouvrement. Quelle aire couvrent-elles ?|6|dm²|350|cm²|+|cm²
+Un vignoble de {a} est agrandi de {b}. Quelle aire couvre-t-il désormais ?|4,2|ha|70|a|+|ha
+Les fenêtres occupent {b} sur une façade de {a}. Quelle aire de façade faut-il peindre ?|75|m²|950|dm²|-|m²`);
+problems.volume=rows(`
+Une livraison comprend {a} de sable puis {b} de gravier. Quel volume total est livré ?|1,4|m³|600|dm³|+|m³
+Un bloc de bois de {a} est taillé. La chute occupe {b}. Quel volume de bois reste ?|40|dm³|6500|cm³|-|dm³
+Deux compartiments de rangement ont des volumes de {a} et {b}. Quel est leur volume total ?|1,5|m³|750|dm³|+|m³
+Un bac doit contenir {a} de terre. On y a déjà versé {b}. Quel volume manque ?|0,3|m³|175|dm³|-|dm³
+Un sculpteur retire {b} à un bloc de {a}. Quel volume occupe la sculpture ?|12|dm³|2700|cm³|-|dm³
+Une bétonnière livre {a} puis {b} de béton. Quel volume est coulé ?|2,25|m³|450|dm³|+|m³
+On réunit {a} de billes de verre et {b} de billes de même taille. Quel est leur volume mesuré au total ?|300|cm³|0,45|dm³|+|cm³
+Un stock de mousse de {a} est réparti en blocs de {b}. Combien de blocs complets peut-on préparer, sans chute ?|2|m³|125|dm³|/|
+Un atelier reçoit deux blocs de liège, de {a} et de {b}. Quel volume occupe le liège ?|8,5|dm³|1200|cm³|+|dm³
+Un cube de pâte de {a} perd {b} quand on lui retire un coin. Quel volume conserve-t-il ?|1|dm³|150|cm³|-|cm³`);
+problems.pont=rows(`
+Un bac peut contenir {a}. On y verse {b}. Quel volume reste libre ?|25|dm³|18|L|-|dm³
+Un arrosoir vide reçoit {a} et encore {b}. Quel volume de liquide contient-il ?|2|L|850|cm³|+|L
+Un réservoir de {a} est rempli avec {b} d’eau. Quel volume reste disponible ?|1,2|m³|800|L|-|m³
+On verse {a} d’eau et {b} de sirop. Quel est le volume total si les volumes s’additionnent ?|450|mL|35|cm³|+|cm³
+Une cuve de {a} est vidée de {b}. Quel volume d’eau reste si elle était pleine ?|1,5|m³|280|L|-|L
+Une louche de {a} remplit des moules de {b}. Combien de moules pleins obtient-on ?|0,6|L|75|cm³|/|
+Un bac de collecte contient {a} de liquide. Une deuxième collecte en ajoute {b}. Quel volume a-t-on recueilli ?|24|dm³|5|L|+|dm³
+Une pompe évacue {b} d’un bassin contenant {a}. Quel volume reste ?|0,8|m³|150|L|-|L
+Deux cuves d’eau contiennent {a} et {b}. Quel est leur volume d’eau au total ?|2|m³|650|L|+|L
+Un pot de {a} contient un objet immergé de {b}. Quel volume d’eau occupe le reste du pot plein ?|1|L|120|cm³|-|mL
+Une bouteille contient {a} de jus. On en prélève {b}. Quel volume reste ?|750|mL|300|cm³|-|mL
+Un aquarium contient {a} d’eau. On en ajoute {b}. Quel volume d’eau contient-il maintenant ?|32|dm³|8|L|+|L
+Une glacière de {a} est occupée sur {b}. Quel volume reste libre ?|48|L|17|dm³|-|dm³
+Un tonneau plein contient {a}. On en transvase {b}. Quelle capacité reste occupée ?|120|L|45|dm³|-|L
+Un premier pichet contient {a} d’eau. Un second contient {b}. Quel volume a-t-on en tout ?|1,25|L|400|cm³|+|L
+Une cuve de pluie contient {a} d’eau. Pour arroser, on utilise {b}. Quel volume reste ?|0,6|m³|170|L|-|L
+Une seringue de cuisine contenait {a} d’huile. Elle libère {b}. Quel volume reste dans la seringue ?|20|mL|8|cm³|-|mL
+Deux compartiments d’un arrosoir de démonstration contiennent {a} et {b}. Combien de litres peut-on verser au total ?|3|dm³|1500|mL|+|L
+Une citerne contient {a} d’eau. On remplit des bidons de {b}. Combien de bidons pleins obtient-on ?|1|m³|20|L|/|
+Deux fioles graduées contiennent {a} et {b} du même liquide. Quel est le volume total ?|25|cm³|15|mL|+|cm³`);

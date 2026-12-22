@@ -18,7 +18,27 @@ export const reference={
  trap:'750 mL = 0,75 L. Il faut diviser par 1000, car chaque litre regroupe 1000 mL.',
  steps:['Place le zéro des unités dans mL.','En allant à gauche, place 5 dans cL, 2 dans dL, puis 1 dans L.','Lis 1,250 L. Le zéro final peut s’enlever dans le résultat.']}
 };
+Object.assign(reference,{
+ aire:{title:'Convertir des aires',value:'2,35',from:'m²',to:'dm²',example:'2,35 m² = 235 dm²',
+ formal:'L’aire mesure une surface. Entre deux unités carrées voisines, le rapport est 100. Un centiare (ca) vaut 1 m², un are (a) vaut 100 m² et un hectare (ha) vaut 10 000 m².',
+ other:'De m² à cm², traverse deux groupes de deux cases. Multiplie donc par 10 000. Par exemple, 2,35 m² = 23 500 cm².',
+ simple:'Un carré de 1 dm de côté contient dix rangées de dix carrés de 1 cm de côté. Cela fait 100 cm².',
+ trap:'450 cm² ne donnent pas 45 dm². Un dm² contient 100 cm². Divise 450 par 100.',
+ steps:['Repère l’unité de départ et celle d’arrivée.','Compte deux positions par changement d’unité carrée.','Choisis le sens. Ici, multiplier par 100 donne 235 dm².']},
+ volume:{title:'Convertir des volumes',value:'2,35',from:'m³',to:'dm³',example:'2,35 m³ = 2 350 dm³',
+ formal:'Le volume mesure la place occupée dans l’espace. Entre deux unités cubiques voisines, le rapport est 1 000.',
+ other:'De m³ à cm³, traverse deux groupes de trois cases. Cela fait six positions de virgule. Par exemple, 2,35 m³ = 2 350 000 cm³.',
+ simple:'Une couche d’un cube de 1 dm de côté contient 100 petits cubes de 1 cm de côté. Il faut dix couches pour remplir le grand cube.',
+ trap:'450 cm³ ne donnent pas 4,5 dm³. Un dm³ contient 1 000 cm³. Divise 450 par 1 000.',
+ steps:['Repère les unités cubiques.','Compte trois positions par changement d’unité.','De m³ à dm³, multiplie 2,35 par 1 000.']},
+ pont:{title:'Relier volumes et capacités',value:'750',from:'mL',to:'dm³',example:'750 mL = 0,75 dm³',
+ formal:'1 dm³ = 1 L, 1 cm³ = 1 mL et 1 m³ = 1 000 L. Le volume intérieur d’un récipient fixe sa capacité.',
+ other:'Pour passer de 750 mL à des dm³, exprime d’abord 750 mL en litres. Tu obtiens 0,75 L, donc 0,75 dm³.',
+ simple:'Un récipient cubique de 1 dm de côté intérieur contient 1 litre. Deux récipients identiques contiennent 2 litres.',
+ trap:'Ne confonds pas dm³ et m³. Un m³ contient 1 000 dm³ et correspond à 1 000 L.',
+ steps:['Repère une correspondance de référence.','Convertis si nécessaire dans la même famille.','Remplace les litres par autant de dm³.']}
+});
 export const activityNames={
  tableau:'Le tableau magique',virgule:'Le maître de la virgule',convertir:'Le convertisseur',unite:'L’unité disparue',
- comparer:'Le comparateur',estimer:'La bonne unité',reparer:'Le réparateur de mesures',problemes:'Les mesures dans la vraie vie'
+ comparer:'Le comparateur',estimer:'La bonne unité',reparer:'Le réparateur de mesures',problemes:'Les mesures dans la vraie vie',pont:'Le pont des mesures'
 };

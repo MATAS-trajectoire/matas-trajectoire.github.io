@@ -1,3 +1,4 @@
+import {model} from '../maitres-des-mesures/models.mjs';
 import {reference} from '../maitres-des-mesures/content.mjs';
 import {families} from '../maitres-des-mesures/conversion.mjs';
 import {draw,graph} from './ui.mjs';
@@ -6,7 +7,10 @@ const ids=Object.keys(reference);
 const words={
  longueur:'mètre mètres centimetre centimètres millimètre millimètres kilomètres distance règle unités de longueur',
  masse:'kilogramme kilogrammes gramme grammes milligramme tonne quintal balance unités de masse',
- capacite:'litre litres millilitres centilitres capacité bouteille unités de capacité'
+ capacite:'litre litres millilitres centilitres capacité bouteille unités de capacité',
+ aire:'aire aires hectare hectares are centiare surface unités carrées mètres carrés',
+ volume:'volume volumes cube unités cubiques mètres cubes',
+ pont:'correspondance volume capacité litres volumes capacités mètre cube en litres'
 };
 export const measureTopics=ids.map(id=>({
  id:'convertir-'+id,title:reference[id].title,collection:'mesures',words:words[id]+' conversion tableau de conversion déplacer la virgule',
@@ -19,6 +23,7 @@ export const measureLessons=Object.fromEntries(ids.map(id=>{
   visual:'Observe comment une même mesure s’exprime avec deux unités.',steps:d.steps,traps:[[d.trap,'Repère l’unité de départ et l’unité d’arrivée.','Quel facteur les relie ?']]}];
 }));
 export function measureFigure(id){
+ if(families[id].width>1)return model(id);
  const svg=graph('0 0 500 160',id==='longueur'?'Une règle de 1 m divisée en 10 décimètres':id==='masse'?'Une balance en équilibre avec deux masses de 500 g en face de 1 kg':'Un litre et deux récipients de 500 mL');
  const text=(x,y,s)=>draw('text',{x,y,'text-anchor':'middle',fill:'#142c46','font-size':19},s);
  const rect=(x,y,width,height,fill)=>draw('rect',{x,y,width,height,fill,stroke:'#142c46','stroke-width':2});
@@ -39,6 +44,9 @@ export function measureFigure(id){
  return svg;
 }
 export function unitMatches(query,id){
- const pieces=query.normalize('NFC').match(/\p{L}+/gu)??[];
- return pieces.filter(piece=>families[id].units.some(u=>u.symbol.toLowerCase()===piece.toLowerCase())&&!(piece.toLowerCase()==='m'&&!/\d\s*m\b|\bm\b\s+(en|vers)/i.test(query))).length;
+ const pieces=query.normalize('NFC').match(/\p{L}+(?:[²³]|\^?[23])?/gu)??[];
+ const normalized=pieces.map(piece=>piece.toLowerCase().replace(/\^?2$/,'²').replace(/\^?3$/,'³'));
+ const matches=normalized.filter(piece=>families[id].units.some(u=>u.symbol.toLowerCase()===piece)&&!(piece==='m'&&!/\d\s*m\b|\bm\b\s+(en|vers)/i.test(query)));
+ if(id==='pont')return matches.some(piece=>piece.endsWith('³'))&&matches.some(piece=>piece.endsWith('l'))?matches.length+1:0;
+ return matches.length;
 }

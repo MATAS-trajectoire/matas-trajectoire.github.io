@@ -14,3 +14,6 @@
 .visible-comma{color:#087e79;font-size:1.65em}
 button.current{background:#e0f0ee}
 @media print{.measure-scroll{overflow:visible}.measure-grid th,.measure-grid td{min-width:0}.measure-tool .row,.measure-tools,.print-control{display:none!important}}
+.measure-tool svg{display:block;width:100%;max-width:570px;height:auto}
+.measure-tool input[type=range]{max-width:100%}
+.measure-grid th[colspan]{border-right:2px solid #90d8cc}

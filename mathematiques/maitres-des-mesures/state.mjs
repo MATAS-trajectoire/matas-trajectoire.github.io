@@ -7,7 +7,7 @@ const task=q=>object(q)&&Object.hasOwn(families,q.family)&&Object.hasOwn(skills,
  (q.kind!=='table'||Array.isArray(q.cells)&&q.cells.length<=50&&q.cells.every(c=>object(c)&&Number.isInteger(c.power)&&typeof c.digit==='string'))&&
  (q.kind!=='comma'||Boolean(decimal(q.value))&&Number.isInteger(q.point));
 const record=x=>object(x)&&task(x.task)&&['auto','retry','fail'].includes(x.status)&&typeof x.writing==='boolean';
-const validRun=r=>r===null||object(r)&&['libre','parcours','diagnostic','ultime','revanche','verification'].includes(r.mode)&&object(r.config)&&Array.isArray(r.tasks)&&r.tasks.length>0&&r.tasks.length<=24&&r.tasks.every(task)&&
+const validRun=r=>r===null||object(r)&&['libre','parcours','diagnostic','ultime','revanche','verification'].includes(r.mode)&&object(r.config)&&Array.isArray(r.tasks)&&r.tasks.length>0&&r.tasks.length<=48&&r.tasks.every(task)&&
  Number.isInteger(r.index)&&r.index>=0&&r.index<r.tasks.length&&[0,1,2].includes(r.attempts)&&typeof r.input==='string'&&
  object(r.values)&&(r.point===undefined||Number.isInteger(r.point)&&Math.abs(r.point)<=50)&&Array.isArray(r.results)&&r.results.every(record);
 const profile=p=>object(p)&&typeof p.id==='string'&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=48&&Number.isSafeInteger(p.sequence)&&p.sequence>=0&&object(p.configs)&&object(p.pending)&&

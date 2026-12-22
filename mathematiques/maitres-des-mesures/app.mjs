@@ -1,7 +1,8 @@
+import {interactiveModel} from './models.mjs';
 import {element as el,action,link,row} from '../grand-atlas/ui.mjs';
 import {families,decimal,unit,positions} from './conversion.mjs';
 import {reference,activityNames} from './content.mjs';
-import {steps,skills} from './exercises.mjs';
+import {pathway,skills} from './exercises.mjs';
 import {choice,discovery,displayTable,commaTool,assessmentAnswer} from './table.mjs';
 import {load,save,backup,merge,fresh,prepare,start,advance,submit,silent} from './state.mjs';
 
@@ -43,7 +44,7 @@ function home(){
  p.append(grid,row(link('Parcours progressif','#parcours'),link('Entraînement libre','#entrainer'),link('Diagnostic','#diagnostic'),link('Mon aide-mémoire','#memo'),link('Mode ultime','#ultime')));
  const activities=el('div',undefined,'grid');
  for(const [id,name] of Object.entries(activityNames)){const card=el('article',undefined,'card');card.append(link(name,'#entrainer/mixte/'+id));activities.append(card);}
- p.append(el('h3','Les huit activités'),activities);
+ p.append(el('h3','Les neuf activités'),activities);
 }
 function access(){
  if(profile)return true;
@@ -61,8 +62,8 @@ function launch(config,mode){
 function setup(mode,id,activity){
  const p=view(mode==='ultime'?'Mode ultime':mode==='parcours'?'Parcours progressif':'Entraînement libre');back(p);
  const old=profile?.configs[mode]??{};
- const [fLabel,f]=choice('Famille d’unités',familyOptions,id||old.family||'mixte',update);
- const [aLabel,a]=choice('Activité',activityOptions,activity||old.activity||'mixte');
+ const [fLabel,f]=choice('Famille d’unités',familyOptions,activity==='pont'?'pont':id||old.family||'mixte',update);
+ const [aLabel,a]=choice('Activité',activityOptions,activity||old.activity||'mixte',()=>{if(a.value==='pont')f.value='pont';update();});
  const [lLabel,l]=choice('Niveau',[['1','Entiers · unités voisines'],['2','Entiers · unités éloignées'],['3','Nombres décimaux'],['4','Résultat inférieur à une unité'],['5','Zéros de positionnement']],String(old.level??3));
  const [nLabel,n]=choice('Nombres',[['auto','Selon le niveau'],['entiers','Entiers'],['decimaux','Décimaux']],old.numbers??'auto');
  const [dLabel,d]=choice('Sens',[['','Dans les deux sens'],['petite','Vers une unité plus petite'],['grande','Vers une unité plus grande']],old.direction??'');
@@ -72,7 +73,15 @@ function setup(mode,id,activity){
  let selected=[];
  function update(){
   units.replaceChildren();selected=[];
-  if(f.value!=='mixte'){
+  if(f.value==='mixte'&&mode!=='parcours'){
+   units.append(el('legend','Familles à mélanger'));
+   for(const [id,family] of Object.entries(families)){
+    const label=el('label',family.name),box=el('input');box.type='checkbox';box.value=id;
+    box.checked=!old.families?.length||old.families.includes(id);
+    label.prepend(box);label.className='unit-check';units.append(label);selected.push(box);
+   }
+  }
+  if(f.value!=='mixte'&&mode!=='parcours'){
    units.append(el('legend','Unités à travailler'));
    for(const u of families[f.value].units){
     const label=el('label',u.symbol),box=el('input');box.type='checkbox';box.value=u.symbol;box.checked=f.value!==old.family||!old.units?.length||old.units.includes(u.symbol);
@@ -82,7 +91,7 @@ function setup(mode,id,activity){
   if(mode==='parcours'){
    route.replaceChildren();
    const done=profile?.milestones[f.value]??0;
-   steps.forEach(([label,activities,level],i)=>{
+   pathway(f.value).forEach(([label,activities,level],i)=>{
     route.append(row(action((i<done?'✓ ':'')+(i+1)+' · '+label,()=>launch({family:f.value,activity:activities[0],level,count:5,step:i},mode),'',i>done)));
    });
   }
@@ -95,16 +104,20 @@ function setup(mode,id,activity){
  },'quiet'))));
  p.append(row(aLabel,lLabel,nLabel,dLabel,cLabel,fmtLabel),units,status,action('Commencer',()=>{
   const subset=selected.filter(x=>x.checked).map(x=>x.value);
-  if(f.value!=='mixte'&&!subset.length){status.textContent='Choisis au moins une unité.';return;}
+  if(!subset.length){status.textContent='Choisis au moins une unité.';return;}
   if(Number(l.value)===4&&d.value==='petite'){status.textContent='Pour ce niveau, choisis le sens « Vers une unité plus grande » ou les deux sens.';return;}
-  launch({family:f.value,activity:a.value,level:Number(l.value),numbers:n.value,direction:d.value,count:Number(c.value),format:fmt.value,units:subset},mode);
+  launch({family:f.value,activity:a.value,level:Number(l.value),numbers:n.value,direction:d.value,count:Number(c.value),format:fmt.value,units:f.value==='mixte'?[]:subset,families:f.value==='mixte'?subset:undefined},mode);
  },'primary'));
  update();
 }
 function diagnose(){
  const p=view('Diagnostic');back(p);
- p.append(el('p','24 questions réparties entre les longueurs, les masses et les capacités. Les réponses sont expliquées au bilan.'),
-  action('Commencer le diagnostic',()=>launch({family:'mixte',activity:'mixte',count:24},'diagnostic'),'primary'));
+ const [label,select]=choice('Périmètre du diagnostic',[['mission1','Longueurs, masses et capacités'],['mission2','Aires, volumes et correspondances'],['tout','Toutes les familles']],'mission2');
+ p.append(el('p','Huit questions par famille. Les réponses sont expliquées au bilan.'),label,
+  action('Commencer le diagnostic',()=>{
+   const families=select.value==='mission1'?['longueur','masse','capacite']:select.value==='mission2'?['aire','volume','pont']:undefined;
+   launch({family:'mixte',families,activity:'mixte',count:families?24:48},'diagnostic');
+  },'primary'));
 }
 const hint=(q)=>q.kind==='table'?'Place le chiffre des unités dans la colonne de départ. Vérifie ensuite les rangs et les zéros nécessaires.':q.kind==='comma'?'Compare la puissance de dix des deux unités. Une unité plus petite demande davantage de petits morceaux.':
  q.skill==='estimer'?'Imagine l’objet à côté d’une règle, d’une masse ou d’un récipient familier.':q.skill==='problemes'?'Exprime d’abord les mesures dans une même unité. Repère ensuite l’opération demandée.':
@@ -170,7 +183,7 @@ function discover(id){
  for(const [label,text] of [['Explique-moi autrement',data.other],['Fais-moi comprendre simplement',data.simple]]){
   const box=el('details');box.append(el('summary',label),el('p',text));p.append(box);
  }
- p.append(discovery(id,data),row(link('Fiche du Grand Atlas',atlas(id)),link('Placer les chiffres dans un exercice','#entrainer/'+id+'/tableau')));
+ p.append(discovery(id,data),row(link('Fiche du Grand Atlas',atlas(id)),id==='pont'?link('Jouer au Pont des mesures','#entrainer/pont/pont'):link('Placer les chiffres dans un exercice','#entrainer/'+id+'/tableau')));
 }
 function memo(){
  const p=view('Mon aide-mémoire');back(p);
@@ -178,7 +191,7 @@ function memo(){
  for(const [id,data] of Object.entries(reference)){
   const wrapper=el('section',undefined,'lesson-section'),d=decimal(data.value);
   wrapper.append(el('h3',data.title),el('p',data.formal),el('p',data.example,'math'),
-   displayTable(id,positions(d,unit(id,data.from),unit(id,data.to),families[id].units),unit(id,data.from),unit(id,data.to)),
+   displayTable(id,positions(d,unit(id,data.from),unit(id,data.to),families[id].units,families[id].width),unit(id,data.from),unit(id,data.to)),
    el('p',data.steps.join(' ')),el('p',data.trap),el('p',data.simple),link('Fiche complète de l’Atlas',atlas(id)));
   p.append(wrapper);
  }
@@ -209,6 +222,7 @@ function review(){
     direction:['petite','grande'].includes(task.skill)?task.skill:'',
     skill:task.skill
    },'revanche'),'primary')));
+  if(families[task.family].width>1)panel.insertBefore(interactiveModel(task.family),panel.lastChild);
   p.append(panel);
  }
 }

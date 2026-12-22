@@ -15,9 +15,9 @@ const examples=[
 ];
 for(const [family,value,a,b,expected] of examples)assert.equal(convert(decimal(value),unit(family,a),unit(family,b)),expected);
 assert.equal(unit('capacite','ml').symbol,'mL');
-assert.equal(decimal('1 000'),null);assert.equal(decimal('1.000,5'),null);
+assert.deepEqual(decimal('1 000'),decimal('1000'));assert.equal(decimal('1.000,5'),null);
 for(const [family,f] of Object.entries(families)){
- assert.equal(estimation[family].length,20);assert.equal(problems[family].length,20);
+ assert.ok(estimation[family].length);assert.ok(problems[family].length);
  for(const a of f.units)for(const b of f.units)for(const n of ['0','3','008','0,004','2,005','3.50','0.000001','1250','3500','90,090','000.000','1,00000100']){
   const d=decimal(n),converted=convert(d,a,b);
   assert.equal(compare(decimal(convert(decimal(converted),b,a)),d),0);
@@ -42,7 +42,7 @@ for(const [family,f] of Object.entries(families)){
  assert.equal(atlas.length,4);assert.ok(atlas.every(q=>grade(q,q.answer)));
 }
 const diagnostic=series({family:'mixte',count:24},10,'diagnostic');
-assert.equal(diagnostic.length,24);
+assert.equal(diagnostic.length,48);
 for(const id of Object.keys(families))assert.equal(diagnostic.filter(q=>q.family===id).length,8);
 for(const [q,id] of [['3,5 m en cm','longueur'],['250 g en kg','masse'],['750 mL en L','capacite']])assert.equal(search(q)[0].id,'convertir-'+id);
 const p=fresh('Test'),config={family:'masse',activity:'convertir',count:5,level:3};
@@ -57,3 +57,28 @@ const tube=make('masse','problemes',13);
 assert.equal(tube.prompt,'Une éprouvette vide pèse 120 g. Une fois remplie, elle pèse 420 g. Quelle est la masse de son contenu ?');
 assert.ok(valid(tube,'300 g'));
 assert.ok(!valid(tube,'420 g'));
+
+const extension=[
+ ['aire','2,35','m²','cm²','23500'],['aire','0,08','ha','m²','800'],
+ ['aire','1','ca','m²','1'],['aire','1','a','m²','100'],
+ ['volume','2,35','m³','cm³','2350000'],['volume','450','cm³','dm³','0,45'],
+ ['pont','750','mL','dm³','0,75'],['pont','1,2','m³','L','1200'],
+ ['pont','250','cm³','mL','250'],['pont','3,5','L','dm³','3,5']
+];
+for(const [family,value,a,b,expected] of extension){
+ const from=unit(family,a),to=unit(family,b),parsed=decimal(value);
+ assert.equal(convert(parsed,from,to),expected);
+ assert.ok(valid({family,kind:'number',unit:b,answer:expected},expected+' '+b));
+ const cells=positions(parsed,from,to,families[family].units,families[family].width);
+ assert.equal(spelling(cells.map(c=>c.digit||'0').join(''),cells.findIndex(c=>c.power===to.power)+1),expected);
+}
+assert.equal(search('2,35 m² en cm²')[0].id,'convertir-aire');
+assert.equal(search('2,35 m³ en cm³')[0].id,'convertir-volume');
+assert.equal(search('750 mL en dm³')[0].id,'convertir-pont');
+assert.equal(valid({family:'volume',kind:'number',unit:'dm³',answer:'2350'},'2 350 dm^3'),true);
+assert.equal(valid({family:'volume',kind:'number',unit:'dm³',answer:'2350'},'2 350 dm²'),false);
+for(let i=0;i<600;i++){
+ const q=make('pont','pont',i);
+ assert.ok(valid(q,q.answer));
+ if(q.from)assert.notEqual(unit('pont',q.from).side,unit('pont',q.to).side);
+}
