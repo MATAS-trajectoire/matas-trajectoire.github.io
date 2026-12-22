@@ -1,4 +1,4 @@
-import {element,action,row,slider,draw,graph} from './ui.mjs';
+import {element,action,row,slider,draw,graph,mathText} from './ui.mjs';
 import {sum,minus,outsideSquare} from './maths.mjs';
 const line=(x1,y1,x2,y2,color='#142c46')=>draw('line',{x1,y1,x2,y2,stroke:color,'stroke-width':2});
 const text=(x,y,value)=>draw('text',{x,y,'text-anchor':'middle',fill:'#142c46','font-size':13},value);
@@ -90,7 +90,7 @@ export function visual(id){
    const r=sum(a,b,c,d),units=Math.max(1,Math.ceil(r.num/r.den));
    picture.append(band(common?r.n1:a,common?r.den:b,units,'Première quantité'),band(common?r.n2:c,common?r.den:d,units,'Seconde quantité'));
    if(common)picture.append(band(r.num,r.den,units,'Somme des parts'));
-   summary.textContent=common?`${a}/${b} + ${c}/${d} = ${r.n1}/${r.den} + ${r.n2}/${r.den} = ${r.num}/${r.den}`:`${a}/${b} + ${c}/${d}`;
+   mathText(summary,common?`${a}/${b} + ${c}/${d} = ${r.n1}/${r.den} + ${r.n2}/${r.den} = ${r.num}/${r.den}`:`${a}/${b} + ${c}/${d}`);
   }else if(id==='distributivite'){
    picture.append(grouping(a,b,c));
    summary.textContent=`${a} × (${b} + ${c}) = ${a} × ${b} + ${a} × ${c} · ${a*b} pommes et ${a*c} poires · a(b + c) = ab + ac`;
