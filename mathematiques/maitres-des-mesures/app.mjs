@@ -2,7 +2,7 @@ import {element as el,action,link,row} from '../grand-atlas/ui.mjs';
 import {families,decimal,unit,positions} from './conversion.mjs';
 import {reference,activityNames} from './content.mjs';
 import {steps,skills} from './exercises.mjs';
-import {choice,discovery,displayTable,commaTool} from './table.mjs';
+import {choice,discovery,displayTable,commaTool,assessmentAnswer} from './table.mjs';
 import {load,save,backup,merge,fresh,prepare,start,advance,submit,silent} from './state.mjs';
 
 const root=document.querySelector('#app'),notice=document.querySelector('#notice');
@@ -128,7 +128,9 @@ function exercise(){
    p.append(summary);
   }
   for(const answer of r.results){
-   const entry=el('details');entry.append(el('summary',answer.task.prompt),el('p','Ta réponse · '+answer.answer),el('p',answer.task.explain));p.append(entry);
+   const entry=el('details');
+   const response=['ultime','diagnostic'].includes(r.mode)?assessmentAnswer(answer):el('p','Ta réponse · '+answer.answer);
+   entry.append(el('summary',answer.task.prompt),response,el('p',answer.task.explain));p.append(entry);
   }
   if(r.mode==='revanche')p.append(action('Je vérifie',()=>launch(r.config,'verification'),'primary'));
   p.append(row(link('Ma revanche','#revanche'),link('Mes progrès','#progres')));return;

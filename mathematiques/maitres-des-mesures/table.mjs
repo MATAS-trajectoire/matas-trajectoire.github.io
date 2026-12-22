@@ -53,6 +53,20 @@ export function discovery(id,defaults){
  }
  render();return root;
 }
+function showComma(visible,d,p){
+ const padLeft=Math.max(0,-p),padRight=Math.max(0,p-d.digits.length);
+ const displayed='0'.repeat(padLeft)+d.digits+'0'.repeat(padRight);
+ const boundary=p+padLeft;
+ visible.replaceChildren();
+ const digit=value=>el('span',value,'digit-position');
+ if(boundary===0)visible.append(digit('0'));
+ for(let i=0;i<=displayed.length;i++){
+  if(i===boundary)visible.append(el('strong',',','visible-comma'));
+  if(i<displayed.length)visible.append(digit(displayed[i]));
+ }
+ if(boundary===displayed.length)visible.append(digit('0'));
+}
+
 export function commaTool(task,run,save){
  const d=decimal(task.value),initial=d.digits.length-d.scale,root=el('div');
  const visible=el('p',undefined,'math'),selected=el('p');visible.setAttribute('aria-live','polite');
@@ -62,21 +76,42 @@ export function commaTool(task,run,save){
  controls.append(left,right,select[0]);root.append(visible,selected,controls);
  function render(){
   const p=run.point??initial;
-  const padLeft=Math.max(0,-p),padRight=Math.max(0,p-d.digits.length);
-  const displayed='0'.repeat(padLeft)+d.digits+'0'.repeat(padRight);
-  const boundary=p+padLeft;
-  visible.replaceChildren();
-  const digit=value=>el('span',value,'digit-position');
-  if(boundary===0)visible.append(digit('0'));
-  for(let i=0;i<=displayed.length;i++){
-   if(i===boundary)visible.append(el('strong',',','visible-comma'));
-   if(i<displayed.length)visible.append(digit(displayed[i]));
-  }
-  if(boundary===displayed.length)visible.append(digit('0'));
+  showComma(visible,d,p);
   selected.textContent=spelling(d.digits,p)+' '+task.to+' · '+Math.abs(p-initial)+' position(s) '+(p<initial?'à gauche':p>initial?'à droite':'parcourue(s)');
   select[1].value=p;
   left.disabled=run.checked||p<=min;right.disabled=run.checked||p>=max;select[1].disabled=run.checked;
  }
  function move(p){if(run.checked||p<min||p>max)return;run.point=p;save();render();}
  render();return root;
+}
+
+
+export function assessmentAnswer({task,answer}){
+ if(task.kind==='table'){
+  const digits=answer.split(' ');
+  if(digits.length!==task.cells.length||!digits.every(digit=>/^[0-9·]$/.test(digit)))return el('p','Ta réponse · '+answer);
+  const from=unit(task.family,task.from),to=unit(task.family,task.to);
+  const entered=task.cells.map((cell,i)=>({...cell,digit:digits[i]==='·'?'':digits[i],pad:false}));
+  const result=el('div');
+  result.append(el('h4','Tableau saisi'),displayTable(task.family,entered,from,to),
+   el('h4','Tableau corrigé'),displayTable(task.family,task.cells,from,to));
+  return result;
+ }
+ if(task.kind==='comma'){
+  const stored=answer.match(/^Position (-?\d+)$/);
+  const d=decimal(task.value),point=stored&&Number(stored[1]);
+  if(!d||!stored||!Number.isSafeInteger(point)||Math.abs(point)>50)return el('p','Ta réponse · '+answer);
+  const initial=d.digits.length-d.scale;
+  const result=el('div');
+  for(const [label,position] of [['Position choisie',point],['Position correcte',task.point]]){
+   const offset=position-initial;
+   const digits=el('p',undefined,'math');
+   showComma(digits,d,position);
+   result.append(el('h4',label),digits,el('p',offset
+    ? `${Math.abs(offset)} position${Math.abs(offset)===1?'':'s'} vers la ${offset<0?'gauche':'droite'} depuis le départ.`
+    : 'La virgule reste à sa position de départ.'));
+  }
+  return result;
+ }
+ return el('p','Ta réponse · '+answer);
 }

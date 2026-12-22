@@ -52,3 +52,8 @@ p.run.input=p.run.tasks[0].answer;submit(p);assert.equal(p.run.results[0].status
 const db={profiles:[p]};merge(db,backup([p]));assert.equal(db.profiles.length,2);assert.notEqual(db.profiles[1].id,p.id);
 start(p,config,'ultime',prepare(p,config,'ultime'));p.run.input='0';submit(p);assert.equal(p.run.checked,true);assert.equal(submit(p),false);
 console.log(conversions+' conversions directes/composées, '+questions+' questions et validation des profils, du tableau et de l’Atlas.');
+
+const tube=make('masse','problemes',13);
+assert.equal(tube.prompt,'Une éprouvette vide pèse 120 g. Une fois remplie, elle pèse 420 g. Quelle est la masse de son contenu ?');
+assert.ok(valid(tube,'300 g'));
+assert.ok(!valid(tube,'420 g'));

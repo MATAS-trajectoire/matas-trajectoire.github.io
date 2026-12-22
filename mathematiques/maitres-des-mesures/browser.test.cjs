@@ -41,7 +41,7 @@ const url=base+'mathematiques/maitres-des-mesures/',atlas=base+'mathematiques/gr
   await p.getByLabel('Ta réponse').fill('0');await button('Valider');
   const snapshot=(await get()).run;
   await link('Ouvrir la fiche de l’Atlas');
-  assert.ok(await p.getByRole('heading',{name:'Convertir des masses',exact:true}).isVisible());
+  await p.getByRole('heading',{name:'Convertir des masses',exact:true}).waitFor({state:'visible'});
   await p.goBack();await p.reload();assert.deepEqual((await get()).run,snapshot);
   await solve();assert.equal((await get()).run.results[0].status,'retry');
   await p.goto(url+'#revanche');
@@ -53,8 +53,38 @@ const url=base+'mathematiques/maitres-des-mesures/',atlas=base+'mathematiques/gr
   assert.ok(await p.getByText('Réponse enregistrée.',{exact:true}).isVisible());
   assert.equal(await p.getByText(q.explain,{exact:true}).count(),0);
   await button('Continuer');await solve();assert.equal((await get()).run.results[0].status,'fail');
+  for(const kind of ['tableau','virgule']){
+   await p.goto(url+'#ultime');
+   await p.getByLabel('Activité',{exact:true}).selectOption(kind);
+   await button('Commencer');
+   const q=(await get()).run.tasks[0];
+   if(kind==='tableau')await p.locator('form .measure-grid input').first().fill('9');
+   else await p.getByLabel('Position de la virgule',{exact:true}).selectOption(String(q.point-1));
+   await button('Valider');
+   assert.equal(await p.locator('h4').count(),0);
+   await button('Continuer');await solve();await p.reload();
+   await p.locator('details summary').first().click();
+   const detail=p.locator('details').first();
+   if(kind==='tableau'){
+    assert.equal(await detail.getByRole('columnheader').count(),2*q.cells.length);
+    assert.equal((await detail.locator('table').first().locator('td').first().innerText()).replace(',','').trim(),'9');
+    assert.deepEqual(await detail.locator('table').nth(1).locator('td').allTextContents().then(xs=>xs.map(x=>x.replace(',','').trim())),q.cells.map(c=>c.digit));
+   }else{
+    assert.equal(await detail.getByRole('heading',{name:'Position choisie'}).count(),1);
+    assert.equal(await detail.getByRole('heading',{name:'Position correcte'}).count(),1);
+    const shown=await detail.locator('.visible-comma').evaluateAll(nodes=>nodes.map(n=>n.parentElement.textContent));
+    assert.equal(shown.length,2);assert.notEqual(shown[0],shown[1]);
+   }
+  }
   await p.goto(url+'#diagnostic');await button('Commencer le diagnostic');await solve();
   assert.equal((await get()).run.results.length,24);
+  assert.equal(await p.getByRole('heading',{name:'Tableau saisi'}).count(),0);
+  const diagnostic=(await get()).run.results;
+  for(const kind of ['table','comma']){
+   const i=diagnostic.findIndex(r=>r.task.kind===kind),detail=p.locator('details').nth(i);
+   assert.ok(i>=0);await detail.locator('summary').click();
+   assert.equal(await detail.getByRole('heading',{name:kind==='table'?'Tableau corrigé':'Position correcte'}).count(),1);
+  }
   await p.goto(url+'#parcours/longueur');await button('1 · Je découvre les unités');await solve();
   assert.equal((await get()).milestones.longueur,1);
   await p.goto(atlas);

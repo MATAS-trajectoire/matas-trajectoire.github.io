@@ -14,7 +14,7 @@ function exactMeasure(id,value,symbol){
  return {value:BigInt(d.digits),scale:d.scale-power+base(id)};
 }
 function solveProblem(id,row){
- const [template,a,u,b,v,op,out]=row;
+ const [template,a,u,b,v,op,out,unitInstruction]=row;
  const x=exactMeasure(id,a,u),y=exactMeasure(id,b,v),s=Math.max(x.scale,y.scale,0);
  const left=x.value*10n**BigInt(s-x.scale),right=y.value*10n**BigInt(s-y.scale);
  const quotient=op==='/'||op==='/r';
@@ -24,7 +24,7 @@ function solveProblem(id,row){
  const digits=n.toString(), answer=spelling(digits,digits.length-(quotient?0:s+outPower));
  const detail=quotient?`${op==='/r'?b:a} ${op==='/r'?v:u} ÷ ${op==='/r'?a:b} ${op==='/r'?u:v} après conversion dans une même unité`:
   `${convert(decimal(a),unit(id,u),unit(id,out))} ${out} ${op==='+'?'+':'−'} ${convert(decimal(b),unit(id,v),unit(id,out))} ${out}`;
- return {prompt:template.replace('{a}',representation(a,u)).replace('{b}',representation(b,v))+(out?' Réponds en '+out+'.':''),
+ return {prompt:template.replace('{a}',representation(a,u)).replace('{b}',representation(b,v))+(out&&unitInstruction!=='sans-consigne'?' Réponds en '+out+'.':''),
   answer,unit:out,kind:'number',explain:`${detail} = ${answer}${out?' '+out:''}.`,family:id,skill:'problemes'};
 }
 const allowedPair=(from,to,level,direction)=>{

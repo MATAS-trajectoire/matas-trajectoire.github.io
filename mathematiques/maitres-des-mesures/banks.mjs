@@ -102,7 +102,7 @@ Un dispositif contient {a} de métal et {b} de plastique. Quelle est la masse de
 Un dépôt reçoit {a} de sel un jour et {b} le suivant. Quelle masse a été livrée ?|1,5|t|850|kg|+|kg
 Un sac de {a} sert à remplir des sachets de {b}. Combien de sachets pleins ?|1,8|kg|150|g|/|
 Une pâte de {a} est partagée en portions de {b}. Combien de portions ?|1,2|kg|80|g|/|
-Une éprouvette est tarée à {b}. La balance affiche {a} après remplissage. Quelle masse a été ajoutée ?|420|g|0,12|kg|-|g
+Une éprouvette vide pèse 120 g. Une fois remplie, elle pèse 420 g. Quelle est la masse de son contenu ?|420|g|120|g|-|g|sans-consigne
 Une coque pèse {a}. L’ajout d’un module de {b} donne quelle masse totale ?|75|g|12000|mg|+|g
 Une caisse de marchandises pèse {a} avant qu’on en retire {b}. Quelle est sa masse ensuite ?|2,5|q|37000|g|-|kg
 Un cycliste retire un accessoire de {b} d’un vélo de {a}. Quelle masse reste ?|9|kg|250|g|-|kg
