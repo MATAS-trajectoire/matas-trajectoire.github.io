@@ -1,3 +1,4 @@
+import {valid as validMeasure} from '../maitres-des-mesures/exercises.mjs';
 export function gcd(a,b){
  a=Math.abs(a);b=Math.abs(b);
  while(b)[a,b]=[b,a%b];
@@ -26,6 +27,7 @@ function developed(s){
  return m?[coef(m[1]),Number(m[2])]:r?[coef(r[2]),Number(r[1])]:null;
 }
 export function grade(q,value){
+ if(q.kind==='measure')return validMeasure({...q,kind:'number'},value);
  let z=normal(value);
  const suffix=z.match(/(chf|cm|m)$/)?.[1];
  if(suffix){

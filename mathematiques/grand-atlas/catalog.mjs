@@ -1,3 +1,4 @@
+import {measureTopics} from './mesure-fiches.mjs';
 export const collections=['nombres','livrets','fractions','calcul','puissances','algèbre','équations','proportions','fonctions','hasard','géométrie','transformations','espace','mesures','théorèmes','logique'];
 export const pilots=[
  {id:'relatifs',title:'Additionner des nombres relatifs',collection:'nombres',words:'calcul avec des moins signe négatif positif droite numérique opposés ascenseur',requirements:['signe','droite'],related:['fractions'],description:'Avance ou recule sur une droite numérique.',activities:[]},
@@ -6,6 +7,7 @@ export const pilots=[
  {id:'proportionnalite',title:'Comprendre la proportionnalité',collection:'proportions',words:'règle de trois passage unité prix tableau proportionnel coefficient pourcentage',requirements:['division','fraction'],related:['fractions'],description:'Fais varier des quantités et le prix en CHF.',activities:[]},
  {id:'pythagore',title:'Le théorème de Pythagore',collection:'théorèmes',words:'trouver le côté d’un triangle rectangle hypoténuse racine carrée longueur aire carré',requirements:['angle','carre','racine'],related:['distributivite'],description:'Relie les aires de trois carrés aux côtés du triangle.',activities:[]}
 ];
+export const available=[...pilots,...measureTopics];
 const entries=[
  ['signe','Signe et opposé','nombres','positif négatif zéro','notion','Un nombre négatif est inférieur à zéro. Deux opposés ont la même distance à zéro.'],
  ['droite','Droite numérique','nombres','graduation abscisse','savoir-faire','Sur une droite orientée vers la droite, les nombres grandissent en allant à droite.'],
@@ -43,7 +45,7 @@ const entries=[
  ['logique','Condition et contre-exemple','logique','si alors implication','stratégie']
 ];
 export const inventory=[
- ...pilots.map(x=>({...x,type:'savoir-faire',development:'Prête pour un test en classe',validation:'À observer'})),
+ ...available.map(x=>({...x,type:'savoir-faire',development:'Prête pour un test en classe',validation:'À observer'})),
  ...entries.map(([id,title,collection,words,type,recap])=>({id,title,collection,words,type,recap,requirements:[],related:[],activities:[],development:'À construire',validation:'À vérifier'}))
 ];
 const enrich={

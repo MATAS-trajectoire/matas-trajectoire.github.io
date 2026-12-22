@@ -1,4 +1,4 @@
-import {pilots,lookup,inventory} from './catalog.mjs';
+import {available,lookup,inventory} from './catalog.mjs';
 import {search} from './search.mjs';
 import {lessons} from './lessons.mjs';
 import {element as el,action,link,row,slider} from './ui.mjs';
@@ -45,12 +45,12 @@ function home(){
  const p=page();
  const banner=el('img',undefined,'atlas-art');banner.src='atlas.webp';banner.alt='';banner.width=1040;banner.height=347;
  const label=el('label','Trouve une notion'),field=el('input');field.type='search';field.placeholder='Ex. règle de trois ou calcul avec des moins';field.setAttribute('aria-label','Trouve une notion');label.append(field);
- const results=el('section');const heading=el('h2','Les cinq fiches pilotes');
+ const results=el('section');const heading=el('h2','Les fiches de l’Atlas');
  function refresh(){
   results.replaceChildren(heading);
-  heading.textContent=field.value.trim()?'Résultats de recherche':'Les cinq fiches pilotes';
+  heading.textContent=field.value.trim()?'Résultats de recherche':'Les fiches de l’Atlas';
   const items=search(field.value);
-  if(items.length)cards(results,items);else results.append(el('p','Aucune fiche pilote ne correspond à cette recherche.'));
+  if(items.length)cards(results,items);else results.append(el('p','Aucune fiche ne correspond à cette recherche.'));
  }
  field.oninput=refresh;
  p.append(label,banner,row(link(profile?'Profil · '+profile.name:'Créer un profil',paths.profiles),
@@ -172,7 +172,7 @@ function profiles(){
 function overview(){
  const p=page('Mes progrès');p.append(row(link('Toutes les notions','#'),link('Profils',paths.profiles)),el('p','Une notion est consolidée après quatre productions autonomes distinctes en vérification, sans difficulté encore enregistrée.'));
  if(!profile){p.append(el('p','Choisis un profil pour consulter les progrès.'));return;}
- for(const item of pilots)p.append(row(link(item.title,topicLink(item.id)),el('span',progress(profile,item.id))));
+ for(const item of available)p.append(row(link(item.title,topicLink(item.id)),el('span',progress(profile,item.id))));
 }
 function review(){
  const p=page('Ma revanche');p.append(row(link('Toutes les notions','#'),link('Profils',paths.profiles)));
@@ -197,7 +197,7 @@ function pilotage(){
  };
  p.append(action('Exporter le tableau CSV',()=>{
   const csv=[headers,...inventory.map(data)].map(record=>record.map(csvCell).join(';')).join('\r\n');download('pilotage-atlas.csv','\uFEFF'+csv,'text/csv;charset=utf-8');
- },'primary'),el('p',inventory.length+' notions inventoriées · cinq fiches disponibles. Les observations sont enregistrées sur cet appareil.'));
+ },'primary'),el('p',inventory.length+' notions inventoriées · ' + available.length + ' fiches disponibles. Les observations sont enregistrées sur cet appareil.'));
  for(const item of inventory){
   const card=el('details');const details=saved[item.id]??={};
   card.append(el('summary',item.title+' · '+(details.state??item.development)),el('p',item.collection+' · '+item.type));

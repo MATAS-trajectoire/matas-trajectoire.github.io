@@ -1,7 +1,7 @@
-import {pilots} from './catalog.mjs';
+import {available} from './catalog.mjs';
 export const key='scool:grand-atlas:1';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
-const ids=new Set(pilots.map(p=>p.id));
+const ids=new Set(available.map(p=>p.id));
 const strings=x=>Array.isArray(x)&&x.every(v=>ids.has(v));
 const validRecord=r=>object(r)&&ids.has(r.topic)&&['auto','retry','fail'].includes(r.status)&&['train','verify','review','review-check'].includes(r.mode);
 const runValid=r=>r===null||object(r)&&ids.has(r.topic)&&['train','verify','review','review-check'].includes(r.mode)&&

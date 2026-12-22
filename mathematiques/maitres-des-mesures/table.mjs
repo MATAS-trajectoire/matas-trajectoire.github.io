@@ -1,0 +1,82 @@
+import {families,unit,decimal,convert,explanation,positions,spelling} from './conversion.mjs';
+import {element as el,action,row} from '../grand-atlas/ui.mjs';
+export const choice=(label,values,selected,change)=>{
+ const wrap=el('label',label),select=el('select');select.setAttribute('aria-label',label);
+ for(const [value,text] of values)select.add(new Option(text,value));
+ select.value=selected;if(change)select.onchange=()=>change(select.value);
+ wrap.append(select);return [wrap,select];
+};
+export function displayTable(id,cells,from,to,fields){
+ const scroll=el('div',undefined,'measure-scroll');
+ scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Colonnes du tableau de '+families[id].name.toLowerCase());
+ const table=el('table',undefined,'measure-grid'),top=el('tr'),bottom=el('tr'),head=el('thead'),body=el('tbody');
+ const base=families[id].standard[3];
+ for(const cell of cells){
+  const symbol=cell.symbol||`10^${cell.power} ${base}`;
+  const th=el('th',symbol);th.scope='col';
+  const isFrom=cell.power===from.power,isTo=cell.power===to.power;
+  if(isFrom)th.append(el('small','Départ'));
+  if(isTo)th.append(el('small','Arrivée'));
+  th.classList.toggle('arrival',isTo);
+  const td=el('td',undefined,cell.pad&&!fields?'position-zero':'');
+  if(fields){
+   const input=el('input');input.inputMode='numeric';input.maxLength=1;input.value=fields.values[cell.power]??'';
+   input.disabled=fields.disabled;
+   input.setAttribute('aria-label','Chiffre en '+symbol);
+   input.oninput=()=>{input.value=input.value.replace(/[^0-9]/g,'');fields.change(cell.power,input.value);};
+   td.append(input);
+  }else td.append(document.createTextNode(cell.digit||' '));
+  if(isFrom||isTo){
+   const mark=el('span',',',isTo?'measure-comma current':'measure-comma');mark.title=isTo?'Virgule d’arrivée':'Virgule de départ';td.append(mark);
+  }
+  top.append(th);bottom.append(td);
+ }
+ head.append(top);body.append(bottom);table.append(head,body);scroll.append(table);return scroll;
+}
+export function discovery(id,defaults){
+ const f=families[id],root=el('div',undefined,'measure-tool');
+ const input=el('input'),label=el('label','Mesure à convertir');input.inputMode='decimal';input.value=defaults.value;
+ input.setAttribute('aria-label','Mesure à convertir');label.append(input);
+ const entries=f.units.map(u=>[u.symbol,u.symbol]);
+ const [a,from]=choice('Unité de départ',entries,defaults.from,render);
+ const [b,to]=choice('Unité d’arrivée',entries,defaults.to,render);
+ const display=el('div'),result=el('p',undefined,'math');result.setAttribute('aria-live','polite');
+ if(id==='masse')root.append(el('p','1 t = 1000 kg et 1 q = 100 kg. Les cases intermédiaires représentent des rangs décimaux.'));
+ root.append(row(label,a,b),display,result);
+ input.oninput=render;
+ function render(){
+  const value=decimal(input.value),x=unit(id,from.value),y=unit(id,to.value);
+  display.replaceChildren();
+  if(!value){result.textContent='Saisis un nombre positif ou nul avec une virgule ou un point.';return;}
+  display.append(displayTable(id,positions(value,x,y,f.units),x,y));
+  result.textContent=`${input.value.replace('.',',')} ${x.symbol} = ${convert(value,x,y)} ${y.symbol}. ${explanation(x,y)}`;
+ }
+ render();return root;
+}
+export function commaTool(task,run,save){
+ const d=decimal(task.value),initial=d.digits.length-d.scale,root=el('div');
+ const visible=el('p',undefined,'math'),selected=el('p');visible.setAttribute('aria-live','polite');
+ const min=Math.min(-6,initial-6,task.point),max=Math.max(d.digits.length+6,initial+6,task.point);
+ const controls=row(),select=choice('Position de la virgule',[...Array(max-min+1)].map((_,i)=>[i+min,'Position '+(i+min-initial>=0?'+':'')+(i+min-initial)]),run.point??initial,n=>move(Number(n)));
+ const left=action('Vers la gauche',()=>move((run.point??initial)-1)),right=action('Vers la droite',()=>move((run.point??initial)+1));
+ controls.append(left,right,select[0]);root.append(visible,selected,controls);
+ function render(){
+  const p=run.point??initial;
+  const padLeft=Math.max(0,-p),padRight=Math.max(0,p-d.digits.length);
+  const displayed='0'.repeat(padLeft)+d.digits+'0'.repeat(padRight);
+  const boundary=p+padLeft;
+  visible.replaceChildren();
+  const digit=value=>el('span',value,'digit-position');
+  if(boundary===0)visible.append(digit('0'));
+  for(let i=0;i<=displayed.length;i++){
+   if(i===boundary)visible.append(el('strong',',','visible-comma'));
+   if(i<displayed.length)visible.append(digit(displayed[i]));
+  }
+  if(boundary===displayed.length)visible.append(digit('0'));
+  selected.textContent=spelling(d.digits,p)+' '+task.to+' · '+Math.abs(p-initial)+' position(s) '+(p<initial?'à gauche':p>initial?'à droite':'parcourue(s)');
+  select[1].value=p;
+  left.disabled=run.checked||p<=min;right.disabled=run.checked||p>=max;select[1].disabled=run.checked;
+ }
+ function move(p){if(run.checked||p<min||p>max)return;run.point=p;save();render();}
+ render();return root;
+}

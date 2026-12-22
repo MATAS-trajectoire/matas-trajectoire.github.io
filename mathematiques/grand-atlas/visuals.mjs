@@ -1,3 +1,6 @@
+import {mesureId,measureFigure} from './mesure-fiches.mjs';
+import {discovery} from '../maitres-des-mesures/table.mjs';
+import {reference} from '../maitres-des-mesures/content.mjs';
 import {element,action,row,slider,draw,graph,mathText} from './ui.mjs';
 import {sum,minus,outsideSquare} from './maths.mjs';
 const line=(x1,y1,x2,y2,color='#142c46')=>draw('line',{x1,y1,x2,y2,stroke:color,'stroke-width':2});
@@ -75,6 +78,8 @@ export function triangle(a,b){
  return svg;
 }
 export function visual(id){
+ const family=mesureId(id);
+ if(family)return discovery(family,reference[family]);
  const area=element('div',undefined,'demo'),controls=element('div',undefined,'controls'),picture=element('div',undefined,'diagram'),summary=element('p',undefined,'math');
  summary.setAttribute('aria-live','polite');area.append(controls,picture,summary);
  const state=id==='relatifs'?[-4,7]:id==='fractions'?[1,2,1,3]:id==='distributivite'?[3,2,4]:id==='proportionnalite'?[3,2,0]:[3,4];
@@ -120,6 +125,8 @@ export function visual(id){
 }
 
 export function illustration(id,level=1){
+ const family=mesureId(id);
+ if(family){const wrap=element('div',undefined,'diagram');wrap.append(measureFigure(family));return wrap;}
  const box=element('div',undefined,'diagram');
  if(id==='relatifs')box.append(level===2?numberLine(-3,8):level===3?numberLine(-2,1):numberLine(-4,7));
  if(id==='fractions'){

@@ -1,5 +1,8 @@
+import {mesureId} from './mesure-fiches.mjs';
+import {make as makeMeasure,skills as measureSkills} from '../maitres-des-mesures/exercises.mjs';
 import {sum,lcm,minus} from './maths.mjs';
 export const skills={
+ ...Object.fromEntries(Object.entries(measureSkills).map(([id,label])=>['mesure-'+id,[label,'Repère les deux unités et le nombre de positions entre elles.']])),
  direction:['Sens du déplacement','Un ajout négatif signifie un déplacement à gauche.'],
  distance:['Somme et signes','Pars du premier nombre ; le second détermine le déplacement.'],
  missing:['Terme manquant','Le déplacement est la différence entre l’arrivée et le départ.'],
@@ -20,7 +23,15 @@ const frac=(n,d)=>n+'/'+d;
 const signed=x=>x>=0?'+'+x:minus(x);
 const money=x=>(x/100).toFixed(2).replace('.',',');
 const poly=(a,b)=>minus(a)+'x '+(b<0?'−':'+')+' '+Math.abs(b);
-export function make(id,type,i){
+export function make(id,type,i,measureSkill){
+ const family=mesureId(id);
+ if(family){
+  const requested=measureSkill?.replace('mesure-','');
+  const direction=['petite','grande'].includes(requested)?requested:'';
+  const task=makeMeasure(family,'convertir',i+type*11,{level:requested==='zeros'?5:Math.max(1,type+1),direction})||
+   makeMeasure(family,'convertir',i+type*11,{level:3,direction});
+  return {...task,kind:'measure',topic:id,type,id:id+':'+type+':'+i,skill:'mesure-'+task.skill,display:task.answer};
+ }
  const a=2+i%12,b=1+Math.floor(i/12)%13,c=2+Math.floor(i/156)%13;
  let fields,skill;
  const set=(prompt,answer,explain,kind='number',opts={})=>{fields={prompt,answer,explain,kind,...opts};};
@@ -72,7 +83,7 @@ export function series(id,mode,sequence,skill){
  const pool=types.length?types:[2,3,4];
  return Array.from({length:count},(_,k)=>{
   const type=pool[k%pool.length], index=(sequence*19+k*17+(mode==='verify'?375:0))%1981;
-  const q=make(id,type,index);
+  const q=make(id,type,index,skill);
   if(mode==='verify'&&q.kind==='choice')return {...q,kind:'text',choices:undefined};
   return q;
  });

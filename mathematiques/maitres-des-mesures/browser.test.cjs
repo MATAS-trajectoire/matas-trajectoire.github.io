@@ -1,0 +1,80 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const base=process.env.TEST_URL??'http://127.0.0.1:8706/';
+const url=base+'mathematiques/maitres-des-mesures/',atlas=base+'mathematiques/grand-atlas/';
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM??'/tmp/chromium',headless:true,args:['--no-sandbox']});
+ try{
+  const p=await b.newPage({viewport:{width:390,height:820}});p.setDefaultTimeout(8000);const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+  const button=name=>p.getByRole('button',{name,exact:true}).first().click();
+  const link=name=>p.getByRole('link',{name,exact:true}).first().click();
+  const get=()=>p.evaluate(()=>{const d=JSON.parse(localStorage.getItem('scool:maitres-des-mesures:1'));return d.profiles.find(p=>p.id===d.active);});
+  await p.goto(base);await link('Jouer aux Maîtres des mesures →');await link('Créer un profil');
+  await p.getByLabel('Prénom ou pseudonyme').fill('Élève fictif');await button('Créer un profil');
+  await p.goto(url+'#decouvrir/longueur');
+  assert.ok(await p.getByText('3,45 m = 345 cm.',{exact:false}).last().isVisible());
+  await p.getByLabel('Mesure à convertir').fill('0,004');
+  await p.getByLabel('Unité de départ').selectOption('km');await p.getByLabel('Unité d’arrivée').selectOption('m');
+  assert.ok(await p.getByText('0,004 km = 4 m.',{exact:false}).isVisible());
+  async function answer(){
+   const r=(await get()).run,q=r.tasks[r.index];
+   if(q.kind==='choice')await button(q.answer);
+   else{
+    if(q.kind==='table'){
+     const inputs=p.locator('form .measure-grid input');
+     for(const [i,c] of q.cells.entries())if(c.digit)await inputs.nth(i).fill(c.digit);
+    }else if(q.kind==='comma')await p.getByLabel('Position de la virgule',{exact:true}).selectOption(String(q.point));
+    else await p.getByLabel('Ta réponse',{exact:true}).fill(q.answer);
+    await button('Valider');
+   }
+   await button('Continuer');
+  }
+  async function solve(){
+   for(let i=0;i<25;i++){if((await get()).run.complete)return;await answer();}
+   throw Error('Série non terminée');
+  }
+  for(const name of ['tableau','virgule','convertir','unite','comparer','estimer','reparer','problemes']){
+   await p.goto(url+'#entrainer/mixte/'+name);await button('Commencer');await solve();
+   assert.ok((await get()).run.results.every(x=>x.status==='auto'),name);
+  }
+  await p.goto(url+'#entrainer/masse/convertir');await button('Commencer');
+  await p.getByLabel('Ta réponse').fill('0');await button('Valider');
+  const snapshot=(await get()).run;
+  await link('Ouvrir la fiche de l’Atlas');
+  assert.ok(await p.getByRole('heading',{name:'Convertir des masses',exact:true}).isVisible());
+  await p.goBack();await p.reload();assert.deepEqual((await get()).run,snapshot);
+  await solve();assert.equal((await get()).run.results[0].status,'retry');
+  await p.goto(url+'#revanche');
+  await p.locator('details summary').first().click();await button('Je m’entraîne');await solve();
+  await button('Je vérifie');await solve();assert.equal(Object.keys((await get()).pending).length,0);
+  await p.goto(url+'#ultime');await p.getByLabel('Activité',{exact:true}).selectOption('convertir');await button('Commencer');
+  const q=(await get()).run.tasks[0];
+  await p.getByLabel('Ta réponse').fill('0');await button('Valider');
+  assert.ok(await p.getByText('Réponse enregistrée.',{exact:true}).isVisible());
+  assert.equal(await p.getByText(q.explain,{exact:true}).count(),0);
+  await button('Continuer');await solve();assert.equal((await get()).run.results[0].status,'fail');
+  await p.goto(url+'#diagnostic');await button('Commencer le diagnostic');await solve();
+  assert.equal((await get()).run.results.length,24);
+  await p.goto(url+'#parcours/longueur');await button('1 · Je découvre les unités');await solve();
+  assert.equal((await get()).milestones.longueur,1);
+  await p.goto(atlas);
+  for(const [query,name] of [['3,5 m en cm','Convertir des longueurs'],['250 g en kg','Convertir des masses'],['750 mL en L','Convertir des capacités']]){
+   await p.getByLabel('Trouve une notion').fill(query);
+   assert.equal(await p.locator('.grid h3').first().innerText(),name);
+  }
+  await link('Convertir des capacités');
+  await p.getByLabel('Mesure à convertir').fill('750');
+  await link('Je retiens');await link('Je manipule');assert.equal(await p.getByLabel('Mesure à convertir').inputValue(),'750');
+  for(const width of [360,390,768,1024,1440]){
+   await p.setViewportSize({width,height:820});
+   for(const where of [atlas+'#notion/convertir-masse/manipuler',url+'#decouvrir/masse',url+'#entrainer/masse/tableau']){
+    await p.goto(where);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),where+' '+width);
+   }
+  }
+  await p.goto(url+'#profils');const download=p.waitForEvent('download');await button('Tout exporter');const file=await download;
+  const other=await b.newPage();await other.goto(url+'#profils');await other.locator('[type=file]').setInputFiles(await file.path());
+  await other.getByRole('button',{name:'Choisir',exact:true}).click();
+  assert.equal(await other.evaluate(()=>JSON.parse(localStorage.getItem('scool:maitres-des-mesures:1')).profiles[0].records.length),(await get()).records.length);
+  assert.deepEqual(errors,[]);console.log('Chromium : huit activités, diagnostic, parcours, reprise Atlas, Ma revanche, Mode ultime, import/export et cinq largeurs.');
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

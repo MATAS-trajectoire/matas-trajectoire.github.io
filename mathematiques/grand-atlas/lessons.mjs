@@ -1,4 +1,6 @@
+import {measureLessons} from './mesure-fiches.mjs';
 export const lessons={
+ ...measureLessons,
  relatifs:{
   formal:'Un nombre relatif est situé par rapport à zéro. Pour calculer a + b, pars de a et déplace-toi de b unités : à droite si b est positif, à gauche s’il est négatif. Ajouter zéro laisse le point en place.',
   rule:'Même signe : additionne les distances à zéro et garde le signe. Signes opposés : soustrais les distances et garde le signe du nombre le plus éloigné de zéro. Deux opposés donnent zéro.',
